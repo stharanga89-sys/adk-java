@@ -570,19 +570,27 @@ public class Runner {
             .agent()
             .runAsync(contextWithUpdatedSession)
             .concatMap(
-                agentEvent ->
-                    this.sessionService
-                        .appendEvent(updatedSession, agentEvent)
-                        .flatMap(
-                            registeredEvent -> {
-                              // TODO: remove this hack after deprecating runAsync with Session.
-                              copySessionStates(updatedSession, initialContext.session());
-                              return contextWithUpdatedSession
-                                  .pluginManager()
-                                  .onEventCallback(contextWithUpdatedSession, registeredEvent)
-                                  .defaultIfEmpty(registeredEvent);
-                            })
-                        .toFlowable());
+                agentEvent -> {
+                  if (agentEvent.id() != null
+                      && updatedSession.events().stream()
+                          .anyMatch(e -> agentEvent.id().equals(e.id()))) {
+                    // Already appended (e.g. by BaseLlmFlow). Still apply the hack.
+                    copySessionStates(updatedSession, initialContext.session());
+                    return Flowable.just(agentEvent);
+                  }
+                  return this.sessionService
+                      .appendEvent(updatedSession, agentEvent)
+                      .flatMap(
+                          registeredEvent -> {
+                            // TODO: remove this hack after deprecating runAsync with Session.
+                            copySessionStates(updatedSession, initialContext.session());
+                            return contextWithUpdatedSession
+                                .pluginManager()
+                                .onEventCallback(contextWithUpdatedSession, registeredEvent)
+                                .defaultIfEmpty(registeredEvent);
+                          })
+                      .toFlowable();
+                });
 
     // If beforeRunCallback returns content, emit it and skip agent
     Context capturedContext = Context.current();

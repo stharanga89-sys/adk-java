@@ -46,6 +46,7 @@ import com.google.adk.apps.App;
 import com.google.adk.artifacts.BaseArtifactService;
 import com.google.adk.events.Event;
 import com.google.adk.flows.llmflows.Functions;
+import com.google.adk.models.LlmRequest;
 import com.google.adk.models.LlmResponse;
 import com.google.adk.plugins.BasePlugin;
 import com.google.adk.sessions.BaseSessionService;
@@ -588,12 +589,22 @@ public final class RunnerTest {
   @Test
   public void onEventCallback_success() {
     when(plugin.onEventCallback(any(), any()))
-        .thenReturn(Maybe.just(TestUtils.createEvent("form plugin")));
+        .thenAnswer(
+            invocation -> {
+              Event event = invocation.getArgument(1);
+              return Maybe.just(
+                  Event.builder()
+                      .id(event.id())
+                      .invocationId(event.invocationId())
+                      .author("model")
+                      .content(createContent("from plugin"))
+                      .build());
+            });
 
     List<Event> events =
         runner.runAsync("user", session.id(), createContent("from user")).toList().blockingGet();
 
-    assertThat(simplifyEvents(events)).containsExactly("author: content for event form plugin");
+    assertThat(simplifyEvents(events)).containsExactly("model: from plugin");
 
     verify(plugin).onEventCallback(any(), any());
   }
@@ -1685,5 +1696,68 @@ public final class RunnerTest {
     assertThat(artifactsSavedCounter.get()).isEqualTo(2);
     // agent was run
     assertThat(simplifyEvents(events.values())).containsExactly("test agent: from llm");
+  }
+
+  @Test
+  public void runAsync_ensuresSequentialConsistencyForTools() {
+    // Arrange
+    TestLlm testLlm =
+        createTestLlm(
+            createFunctionCallLlmResponse("call_1", "tool1", ImmutableMap.of("arg", "value1")),
+            createTextLlmResponse("Final response"));
+
+    LlmAgent agent =
+        createTestAgentBuilder(testLlm)
+            .tools(
+                ImmutableList.of(
+                    FunctionTool.create(RaceConditionTools.class, "tool1"),
+                    FunctionTool.create(RaceConditionTools.class, "tool2")))
+            .build();
+
+    Runner runner =
+        Runner.builder().app(App.builder().name("test").rootAgent(agent).build()).build();
+    Session session = runner.sessionService().createSession("test", "user").blockingGet();
+
+    // Act
+    var unused =
+        runner
+            .runAsync("user", session.id(), Content.fromParts(Part.fromText("start")))
+            .toList()
+            .blockingGet();
+
+    // Assert
+    ImmutableList<LlmRequest> requests = ImmutableList.copyOf(testLlm.getRequests());
+    assertThat(requests).hasSize(2);
+
+    // Second request should contain the result of tool1
+    LlmRequest secondRequest = requests.get(1);
+    List<Content> history = secondRequest.contents();
+
+    boolean foundToolResponse = false;
+    for (Content content : history) {
+      for (Part part : content.parts().get()) {
+        if (part.functionResponse().isPresent()
+            && part.functionResponse().get().name().isPresent()
+            && part.functionResponse().get().name().get().equals("tool1")) {
+          foundToolResponse = true;
+          assertThat(part.functionResponse().get().response().isPresent()).isTrue();
+          assertThat(part.functionResponse().get().response().get())
+              .isEqualTo(ImmutableMap.of("result", "result_value1"));
+        }
+      }
+    }
+    assertThat(foundToolResponse).isTrue();
+  }
+
+  public static class RaceConditionTools {
+    private RaceConditionTools() {}
+
+    public static ImmutableMap<String, Object> tool1(String arg) {
+      return ImmutableMap.of("result", "result_" + arg);
+    }
+
+    public static ImmutableMap<String, Object> tool2(String input) {
+      return ImmutableMap.of("status", "received_" + input);
+    }
   }
 }
