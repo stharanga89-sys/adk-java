@@ -72,6 +72,42 @@ public class ModelNameUtilsTest {
   }
 
   @Test
+  public void isGemini3Model_withGemini3Model_returnsTrue() {
+    assertThat(ModelNameUtils.isGemini3Model("gemini-3.0-pro")).isTrue();
+  }
+
+  @Test
+  public void isGemini3Model_withNonGemini3Model_returnsFalse() {
+    assertThat(ModelNameUtils.isGemini3Model("gemini-1.5-pro")).isFalse();
+  }
+
+  @Test
+  public void isGemini3Model_withPathBasedGemini3Model_returnsTrue() {
+    assertThat(
+            ModelNameUtils.isGemini3Model(
+                "projects/test-project/locations/us-central1/publishers/google/models/gemini-3.0-flash"))
+        .isTrue();
+  }
+
+  @Test
+  public void isGemini3Model_withPathBasedNonGemini3Model_returnsFalse() {
+    assertThat(
+            ModelNameUtils.isGemini3Model(
+                "projects/test-project/locations/us-central1/publishers/google/models/gemini-1.5-pro"))
+        .isFalse();
+  }
+
+  @Test
+  public void isGemini3Model_withApigeeGemini3Model_returnsTrue() {
+    assertThat(ModelNameUtils.isGemini3Model("apigee/gemini-3.0-flash")).isTrue();
+  }
+
+  @Test
+  public void isGemini3Model_withNullModel_returnsFalse() {
+    assertThat(ModelNameUtils.isGemini3Model(null)).isFalse();
+  }
+
+  @Test
   public void isGeminiModel_withGeminiModel_returnsTrue() {
     assertThat(ModelNameUtils.isGeminiModel("gemini-1.5-flash")).isTrue();
   }

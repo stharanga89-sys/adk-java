@@ -25,6 +25,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.Tool;
 import com.google.genai.types.ToolCodeExecution;
+import java.util.Optional;
 
 /**
  * A code executor that uses the Model's built-in code executor.
@@ -43,7 +44,7 @@ public class BuiltInCodeExecutor extends BaseCodeExecutor {
   /** Pre-process the LLM request for Gemini 2.0+ models to use the code execution tool. */
   public void processLlmRequest(LlmRequest.Builder llmRequestBuilder) {
     LlmRequest llmRequest = llmRequestBuilder.build();
-    if (ModelNameUtils.isGemini2Model(llmRequest.model().orElse(null))) {
+    if (isBuiltInCodeExecutionSupported(llmRequest.model())) {
       GenerateContentConfig.Builder configBuilder =
           llmRequest.config().map(c -> c.toBuilder()).orElseGet(GenerateContentConfig::builder);
       ImmutableList.Builder<Tool> toolsBuilder = ImmutableList.<Tool>builder();
@@ -55,5 +56,11 @@ public class BuiltInCodeExecutor extends BaseCodeExecutor {
     }
     throw new IllegalArgumentException(
         "Gemini code execution tool is not supported for model " + llmRequest.model().orElse(""));
+  }
+
+  private static boolean isBuiltInCodeExecutionSupported(Optional<String> modelString) {
+    return modelString
+        .map(m -> ModelNameUtils.isGemini2Model(m) || ModelNameUtils.isGemini3Model(m))
+        .orElse(false);
   }
 }

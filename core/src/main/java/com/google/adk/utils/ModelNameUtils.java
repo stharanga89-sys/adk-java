@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 public final class ModelNameUtils {
   private static final String GEMINI_PREFIX = "gemini-";
   private static final Pattern GEMINI_2_PATTERN = Pattern.compile("^gemini-2\\..*");
+  private static final Pattern GEMINI_3_PATTERN = Pattern.compile("^gemini-3\\..*");
   private static final String GEMINI_CLASS = "com.google.adk.models.Gemini";
   private static final Pattern PATH_PATTERN =
       Pattern.compile("^projects/[^/]+/locations/[^/]+/publishers/[^/]+/models/(.+)$");
@@ -37,6 +38,10 @@ public final class ModelNameUtils {
 
   public static boolean isGemini2Model(String modelString) {
     return matchesModelPattern(modelString, GEMINI_2_PATTERN);
+  }
+
+  public static boolean isGemini3Model(String modelString) {
+    return matchesModelPattern(modelString, GEMINI_3_PATTERN);
   }
 
   private static boolean matchesModelPattern(String modelString, Pattern pattern) {
