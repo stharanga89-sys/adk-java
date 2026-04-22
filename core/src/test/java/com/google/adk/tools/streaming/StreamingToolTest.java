@@ -131,7 +131,8 @@ public final class StreamingToolTest {
                     .get())
             .build());
 
-    Session session = runner.sessionService().createSession("test-app", "test-user").blockingGet();
+    Session session =
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
     List<Event> resEvents =
         runner.runLive(session, liveRequestQueue, BIDI_STREAMING_RUN_CONFIG).toList().blockingGet();
 
@@ -213,7 +214,8 @@ public final class StreamingToolTest {
                     .get())
             .build());
 
-    Session session = runner.sessionService().createSession("test-app", "test-user").blockingGet();
+    Session session =
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
     List<Event> resEvents =
         runner.runLive(session, liveRequestQueue, BIDI_STREAMING_RUN_CONFIG).toList().blockingGet();
 
@@ -273,7 +275,8 @@ public final class StreamingToolTest {
 
     InMemoryRunner runner = new InMemoryRunner(rootAgent);
     LiveRequestQueue liveRequestQueue = new LiveRequestQueue();
-    Session session = runner.sessionService().createSession("test-app", "test-user").blockingGet();
+    Session session =
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
 
     // Send initial request to trigger the tool, followed by video frames for the tool to process.
     liveRequestQueue.send(
@@ -398,7 +401,8 @@ public final class StreamingToolTest {
             .content(Content.fromParts(Part.fromText("Monitor TSLA and then stop")))
             .build());
 
-    Session session = runner.sessionService().createSession("test-app", "test-user").blockingGet();
+    Session session =
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
     List<Event> resEvents =
         runner.runLive(session, liveRequestQueue, BIDI_STREAMING_RUN_CONFIG).toList().blockingGet();
 
@@ -487,7 +491,8 @@ public final class StreamingToolTest {
             .content(Content.fromParts(Part.fromText("Monitor GOOG stock price")))
             .build());
 
-    Session session = runner.sessionService().createSession("test-app", "test-user").blockingGet();
+    Session session =
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
 
     List<Event> resEvents =
         runner.runLive(session, liveRequestQueue, BIDI_STREAMING_RUN_CONFIG).toList().blockingGet();

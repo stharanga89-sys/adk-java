@@ -68,7 +68,7 @@ public class TestUtils {
 
     Runner runner = new InMemoryRunner(agent);
     Session session =
-        runner.sessionService().createSession(agent.name(), "test-user").blockingGet();
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
 
     List<Event> events = new ArrayList<>();
 
@@ -93,7 +93,7 @@ public class TestUtils {
 
     Runner runner = new InMemoryRunner(agent);
     Session session =
-        runner.sessionService().createSession(agent.name(), "test-user").blockingGet();
+        runner.sessionService().createSession(runner.appName(), "test-user").blockingGet();
 
     List<Event> events = new ArrayList<>();
 

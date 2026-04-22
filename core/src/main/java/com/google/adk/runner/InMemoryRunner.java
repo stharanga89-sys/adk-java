@@ -28,9 +28,7 @@ import java.util.List;
 public class InMemoryRunner extends Runner {
 
   public InMemoryRunner(BaseAgent agent) {
-    // TODO: Change the default appName to InMemoryRunner to align with adk python.
-    // Check the dev UI in case we break something there.
-    this(agent, /* appName= */ agent.name(), ImmutableList.of());
+    this(agent, /* appName= */ "InMemoryRunner", ImmutableList.of());
   }
 
   public InMemoryRunner(BaseAgent agent, String appName) {
