@@ -146,8 +146,16 @@ public final class InstructionUtils {
 
   private static Single<String> resolveMatchAsync(InvocationContext context, MatchResult match) {
     String placeholder = match.group();
-    String varNameFromPlaceholder =
-        placeholder.replaceAll("^\\{+", "").replaceAll("\\}+$", "").trim();
+
+    int start = 0;
+    while (start < placeholder.length() && placeholder.charAt(start) == '{') {
+      start++;
+    }
+    int end = placeholder.length();
+    while (end > start && placeholder.charAt(end - 1) == '}') {
+      end--;
+    }
+    String varNameFromPlaceholder = placeholder.substring(start, end).trim();
 
     final boolean optional;
     final String cleanVarName;
