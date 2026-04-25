@@ -316,6 +316,16 @@ public class Event extends JsonBaseModel {
         .collect(toImmutableList());
   }
 
+  /** Returns whether this event contains any function calls. */
+  @JsonIgnore
+  public final boolean hasFunctionCalls() {
+    return content().flatMap(Content::parts).stream()
+        .flatMap(List::stream)
+        .flatMap(part -> part.functionCall().stream())
+        .findAny()
+        .isPresent();
+  }
+
   /** Returns all function responses from this event. */
   @JsonIgnore
   public final ImmutableList<FunctionResponse> functionResponses() {
@@ -323,6 +333,16 @@ public class Event extends JsonBaseModel {
         .flatMap(List::stream)
         .flatMap(part -> part.functionResponse().stream())
         .collect(toImmutableList());
+  }
+
+  /** Returns whether this event contains any function responses. */
+  @JsonIgnore
+  public final boolean hasFunctionResponses() {
+    return content().flatMap(Content::parts).stream()
+        .flatMap(List::stream)
+        .flatMap(part -> part.functionResponse().stream())
+        .findAny()
+        .isPresent();
   }
 
   /** Returns whether the event has a trailing code execution result. */
@@ -342,8 +362,8 @@ public class Event extends JsonBaseModel {
     if (actions().skipSummarization().orElse(false)) {
       return true;
     }
-    return functionCalls().isEmpty()
-        && functionResponses().isEmpty()
+    return !hasFunctionCalls()
+        && !hasFunctionResponses()
         && !partial().orElse(false)
         && !hasTrailingCodeExecutionResult();
   }

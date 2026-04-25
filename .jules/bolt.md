@@ -1,0 +1,3 @@
+## 2024-05-30 - Event Function Calls Optimization
+**Learning:** Calling `functionCalls()` on an Event repeatedly recalculates a stream of Parts into an ImmutableList, causing an unnecessary object creation and processing penalty, particularly since Event is used pervasively and repeatedly throughout the library. In `finalResponse()`, `functionCalls().isEmpty()` creates a whole list just to check emptiness.
+**Action:** Optimize `Event.functionCalls()` and `Event.functionResponses()` to be lazily evaluated or cached, or add an `hasFunctionCalls()` method that checks emptiness without full list materialization.

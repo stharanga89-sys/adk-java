@@ -80,7 +80,7 @@ public class RequestConfirmationLlmRequestProcessor implements RequestProcessor 
     // request_confirmation function calls emitted by the model.
     for (int i = finalConfirmationEventIndex - 1; i >= 0; i--) {
       Event event = events.get(i);
-      if (event.functionCalls().isEmpty()) {
+      if (!event.hasFunctionCalls()) {
         continue;
       }
 
