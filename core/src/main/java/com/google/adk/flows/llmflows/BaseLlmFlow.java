@@ -685,7 +685,7 @@ public abstract class BaseLlmFlow implements BaseFlow {
 
     Event modelResponseEvent =
         buildModelResponseEvent(baseEventForLlmResponse, llmRequest, updatedResponse);
-    if (modelResponseEvent.functionCalls().isEmpty()) {
+    if (!modelResponseEvent.hasFunctionCalls()) {
       return processorEvents.concatWith(Flowable.just(modelResponseEvent));
     }
 
@@ -750,7 +750,7 @@ public abstract class BaseLlmFlow implements BaseFlow {
 
     logger.debug("event: {} functionCalls: {}", event, event.functionCalls());
 
-    if (!event.functionCalls().isEmpty()) {
+    if (event.hasFunctionCalls()) {
       Functions.populateClientFunctionCallId(event);
       Set<String> longRunningToolIds =
           Functions.getLongRunningFunctionCalls(event.functionCalls(), llmRequest.tools());

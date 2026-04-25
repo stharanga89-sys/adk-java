@@ -91,7 +91,7 @@ public class LoggingPlugin extends BasePlugin {
           log("   Content: " + formatContent(event.content().orElse(null)));
           log("   Final Response: " + event.finalResponse());
 
-          if (!event.functionCalls().isEmpty()) {
+          if (event.hasFunctionCalls()) {
             String funcCalls =
                 event.functionCalls().stream()
                     .map(fc -> fc.name().orElse("Unknown"))
