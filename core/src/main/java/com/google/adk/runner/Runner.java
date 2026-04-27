@@ -61,8 +61,8 @@ import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.subjects.CompletableSubject;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -772,30 +772,36 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    List<Event> events = session.events();
 
-    for (Event event : events) {
-      String author = event.author();
-      if (author == null) {
-        continue;
-      }
-      if (author.equals("user")) {
-        continue;
-      }
+    // ⚡ Bolt: Iterate backwards instead of allocating new ArrayList and reversing
+    // This saves O(N) memory allocation and copy for every request, which gets
+    // expensive as session history grows.
+    synchronized (events) {
+      ListIterator<Event> iterator = events.listIterator(events.size());
+      while (iterator.hasPrevious()) {
+        Event event = iterator.previous();
+        String author = event.author();
+        if (author == null) {
+          continue;
+        }
+        if (author.equals("user")) {
+          continue;
+        }
 
-      if (author.equals(rootAgent.name())) {
-        return rootAgent;
-      }
+        if (author.equals(rootAgent.name())) {
+          return rootAgent;
+        }
 
-      Optional<BaseAgent> agent = rootAgent.findSubAgent(author);
+        Optional<BaseAgent> agent = rootAgent.findSubAgent(author);
 
-      if (agent.isEmpty()) {
-        continue;
-      }
+        if (agent.isEmpty()) {
+          continue;
+        }
 
-      if (this.isTransferableAcrossAgentTree(agent.get())) {
-        return agent.get();
+        if (this.isTransferableAcrossAgentTree(agent.get())) {
+          return agent.get();
+        }
       }
     }
 
