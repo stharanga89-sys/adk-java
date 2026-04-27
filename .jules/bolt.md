@@ -1,0 +1,3 @@
+## 2026-04-27 - Session History Accumulation and Traversal
+**Learning:** This agentic framework accumulates large event lists in the `Session` object history over time. When traversing these events backwards to identify the handling agent, allocating a new `ArrayList` and calling `Collections.reverse()` creates an O(N) allocation penalty per request.
+**Action:** When inspecting or filtering session histories from tail-to-head, use zero-allocation approaches such as `events.listIterator(events.size())` combined with `iterator.hasPrevious()` and a `synchronized(events)` block to avoid concurrency issues.
