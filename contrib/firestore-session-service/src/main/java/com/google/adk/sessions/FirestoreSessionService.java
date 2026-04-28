@@ -479,7 +479,7 @@ public class FirestoreSessionService implements BaseSessionService {
   /** Deletes a session and all its associated events from Firestore. */
   @Override
   public Completable deleteSession(String appName, String userId, String sessionId) {
-    return Completable.fromAction(
+    return Completable.defer(
         () -> {
           Objects.requireNonNull(appName, "appName cannot be null");
           Objects.requireNonNull(userId, "userId cannot be null");
@@ -495,28 +495,32 @@ public class FirestoreSessionService implements BaseSessionService {
           CollectionReference eventsRef = sessionRef.collection(EVENTS_SUBCOLLECTION_NAME);
           com.google.api.core.ApiFuture<com.google.cloud.firestore.QuerySnapshot> eventsQuery =
               eventsRef.get();
-          List<QueryDocumentSnapshot> eventDocuments = eventsQuery.get().getDocuments();
 
-          if (!eventDocuments.isEmpty()) {
-            List<ApiFuture<List<WriteResult>>> batchCommitFutures = new ArrayList<>();
-            // Firestore batches can have up to 500 operations.
-            for (int i = 0; i < eventDocuments.size(); i += 500) {
-              WriteBatch batch = firestore.batch();
-              List<QueryDocumentSnapshot> chunk =
-                  eventDocuments.subList(i, Math.min(i + 500, eventDocuments.size()));
-              for (QueryDocumentSnapshot doc : chunk) {
-                batch.delete(doc.getReference());
-              }
-              batchCommitFutures.add(batch.commit());
-            }
-            // Wait for all batch deletions to complete.
-            ApiFutures.allAsList(batchCommitFutures).get();
-          }
+          return ApiFutureUtils.toSingle(eventsQuery)
+              .flatMapCompletable(
+                  querySnapshot -> {
+                    List<QueryDocumentSnapshot> eventDocuments = querySnapshot.getDocuments();
+                    if (eventDocuments.isEmpty()) {
+                      return Completable.complete();
+                    }
 
-          // 2. Delete the session document itself
-          sessionRef.delete().get(); // Block until deletion is complete
-
-          logger.info("Successfully deleted session: {}", sessionId);
+                    List<Completable> batchCompletables = new ArrayList<>();
+                    // Firestore batches can have up to 500 operations.
+                    for (int i = 0; i < eventDocuments.size(); i += 500) {
+                      WriteBatch batch = firestore.batch();
+                      List<QueryDocumentSnapshot> chunk =
+                          eventDocuments.subList(i, Math.min(i + 500, eventDocuments.size()));
+                      for (QueryDocumentSnapshot doc : chunk) {
+                        batch.delete(doc.getReference());
+                      }
+                      batchCompletables.add(
+                          ApiFutureUtils.toSingle(batch.commit()).ignoreElement());
+                    }
+                    // Wait for all batch deletions to complete concurrently.
+                    return Completable.merge(batchCompletables);
+                  })
+              .andThen(ApiFutureUtils.toSingle(sessionRef.delete()).ignoreElement())
+              .doOnComplete(() -> logger.info("Successfully deleted session: {}", sessionId));
         });
   }
 

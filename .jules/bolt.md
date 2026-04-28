@@ -1,0 +1,3 @@
+## 2026-04-28 - [Performance] FirestoreSessionService Batch Deletion Optimization
+**Learning:** Returning `Completable.fromAction()` and then explicitly waiting using `.get()` on API futures inside an RxJava chain defeats the purpose of reactive streams, causing thread-starvation on `MoreExecutors.directExecutor()` or I/O pools in Java/RxJava, blocking operations entirely.
+**Action:** When bridging standard `ApiFuture` or Java `Future`s to RxJava, use `Completable.defer()`, `Single.fromFuture()` or similar bindings (e.g. `ApiFutureUtils.toSingle()`) and `flatMapCompletable` so non-blocking async callbacks propagate correctly without consuming active scheduler threads.
