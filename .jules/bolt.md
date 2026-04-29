@@ -1,0 +1,3 @@
+## 2025-04-29 - Optimize Session Event Traversal in Agent Routing
+**Learning:** In `Runner.findAgentToRun()`, copying the entire `Session.events()` into a new `ArrayList` and using `Collections.reverse()` incurs O(N) memory allocation overhead. However, iterating inside a `synchronized` block must NOT include complex "alien" methods (like `findSubAgent` and `isTransferableAcrossAgentTree`) to avoid deadlocks and lock contention.
+**Action:** Use a `ListIterator` within a `synchronized` block on the original events list to extract only the unique candidate authors into a small list. Then, perform the complex routing checks on those authors outside the synchronized block.
