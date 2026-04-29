@@ -49,7 +49,9 @@ public final class InMemoryMemoryService implements BaseMemoryService {
   private static final Pattern WORD_PATTERN = Pattern.compile("[A-Za-z]+");
 
   /** Keys are "app_name/user_id", values are maps of "session_id" to a list of events. */
-  private final Map<String, Map<String, List<Event>>> sessionEvents;
+  private final Map<String, Map<String, List<EventWithKeywords>>> sessionEvents;
+
+  private record EventWithKeywords(Event event, Set<String> keywords) {}
 
   public InMemoryMemoryService() {
     this.sessionEvents = new ConcurrentHashMap<>();
@@ -64,9 +66,9 @@ public final class InMemoryMemoryService implements BaseMemoryService {
     return Completable.fromAction(
         () -> {
           String key = userKey(session.appName(), session.userId());
-          Map<String, List<Event>> userSessions =
+          Map<String, List<EventWithKeywords>> userSessions =
               sessionEvents.computeIfAbsent(key, k -> new ConcurrentHashMap<>());
-          ImmutableList<Event> nonEmptyEvents =
+          ImmutableList<EventWithKeywords> nonEmptyEvents =
               session.events().stream()
                   .filter(
                       event ->
@@ -75,6 +77,7 @@ public final class InMemoryMemoryService implements BaseMemoryService {
                               .flatMap(c -> c.parts())
                               .filter(parts -> !parts.isEmpty())
                               .isPresent())
+                  .map(event -> new EventWithKeywords(event, extractKeywords(event)))
                   .collect(toImmutableList());
           userSessions.put(session.id(), nonEmptyEvents);
         });
@@ -90,34 +93,22 @@ public final class InMemoryMemoryService implements BaseMemoryService {
             return SearchMemoryResponse.builder().build();
           }
 
-          Map<String, List<Event>> userSessions = sessionEvents.get(key);
+          Map<String, List<EventWithKeywords>> userSessions = sessionEvents.get(key);
 
           ImmutableSet<String> wordsInQuery =
               ImmutableSet.copyOf(query.toLowerCase(Locale.ROOT).split("\\s+"));
 
           List<MemoryEntry> matchingMemories = new ArrayList<>();
 
-          for (List<Event> eventsInSession : userSessions.values()) {
-            for (Event event : eventsInSession) {
-              if (event.content().isEmpty() || event.content().get().parts().isEmpty()) {
-                continue;
-              }
-
-              Set<String> wordsInEvent = new HashSet<>();
-              for (Part part : event.content().get().parts().get()) {
-                if (!Strings.isNullOrEmpty(part.text().get())) {
-                  Matcher matcher = WORD_PATTERN.matcher(part.text().get());
-                  while (matcher.find()) {
-                    wordsInEvent.add(matcher.group().toLowerCase(Locale.ROOT));
-                  }
-                }
-              }
-
-              if (wordsInEvent.isEmpty()) {
+          for (List<EventWithKeywords> eventsInSession : userSessions.values()) {
+            for (EventWithKeywords eventWithKeywords : eventsInSession) {
+              Set<String> wordsInEvent = eventWithKeywords.keywords();
+              if (wordsInEvent == null || wordsInEvent.isEmpty()) {
                 continue;
               }
 
               if (!Collections.disjoint(wordsInQuery, wordsInEvent)) {
+                Event event = eventWithKeywords.event();
                 MemoryEntry memory =
                     MemoryEntry.builder()
                         .content(event.content().get())
@@ -133,6 +124,21 @@ public final class InMemoryMemoryService implements BaseMemoryService {
               .memories(ImmutableList.copyOf(matchingMemories))
               .build();
         });
+  }
+
+  private Set<String> extractKeywords(Event event) {
+    Set<String> wordsInEvent = new HashSet<>();
+    if (event.content().isPresent() && event.content().get().parts().isPresent()) {
+      for (Part part : event.content().get().parts().get()) {
+        if (!Strings.isNullOrEmpty(part.text().get())) {
+          Matcher matcher = WORD_PATTERN.matcher(part.text().get());
+          while (matcher.find()) {
+            wordsInEvent.add(matcher.group().toLowerCase(Locale.ROOT));
+          }
+        }
+      }
+    }
+    return wordsInEvent;
   }
 
   private String formatTimestamp(long timestamp) {
