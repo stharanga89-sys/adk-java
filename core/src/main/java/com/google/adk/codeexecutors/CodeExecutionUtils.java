@@ -32,12 +32,16 @@ import com.google.genai.types.Part;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /** Utility functions for code execution. */
 public final class CodeExecutionUtils {
+
+  private static final ConcurrentHashMap<ImmutableList<ImmutableList<String>>, Pattern>
+      PATTERN_CACHE = new ConcurrentHashMap<>();
 
   public static Part buildCodeExecutionResultPart(CodeExecutionResult result) {
     if (result.stderr() != null && !result.stderr().isEmpty()) {
@@ -159,17 +163,24 @@ public final class CodeExecutionUtils {
     String responseText = textParts.stream().map(p -> p.text().get()).collect(joining("\n"));
 
     // Find the first code block.
-    String leadingDelimiterPattern =
-        codeBlockDelimiters.stream().map(d -> Pattern.quote(d.get(0))).collect(joining("|"));
-    String trailingDelimiterPattern =
-        codeBlockDelimiters.stream().map(d -> Pattern.quote(d.get(1))).collect(joining("|"));
+    ImmutableList<ImmutableList<String>> cacheKey =
+        codeBlockDelimiters.stream().map(ImmutableList::copyOf).collect(toImmutableList());
+
     Pattern pattern =
-        Pattern.compile(
-            "(?s)(?<prefix>.*?)(?:"
-                + leadingDelimiterPattern
-                + ")(?<code>.*?)(?:"
-                + trailingDelimiterPattern
-                + ")(?<suffix>.*)");
+        PATTERN_CACHE.computeIfAbsent(
+            cacheKey,
+            key -> {
+              String leadingDelimiterPattern =
+                  key.stream().map(d -> Pattern.quote(d.get(0))).collect(joining("|"));
+              String trailingDelimiterPattern =
+                  key.stream().map(d -> Pattern.quote(d.get(1))).collect(joining("|"));
+              return Pattern.compile(
+                  "(?s)(?<prefix>.*?)(?:"
+                      + leadingDelimiterPattern
+                      + ")(?<code>.*?)(?:"
+                      + trailingDelimiterPattern
+                      + ")(?<suffix>.*)");
+            });
     Matcher matcher = pattern.matcher(responseText);
     if (!matcher.find()) {
       return Optional.empty();
