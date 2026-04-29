@@ -61,8 +61,9 @@ import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.subjects.CompletableSubject;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -772,18 +773,27 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    List<Event> events = session.events();
+    LinkedHashSet<String> candidateAuthors = new LinkedHashSet<>();
 
-    for (Event event : events) {
-      String author = event.author();
-      if (author == null) {
-        continue;
+    // ⚡ Bolt: Iterate backwards over session events using ListIterator and only collect unique
+    // authors.
+    // Avoids O(N) array allocation. The lock scope is kept short to prevent deadlocks and lock
+    // contention.
+    // Expected impact: Lower memory usage and GC pressure during agent routing decisions.
+    synchronized (events) {
+      ListIterator<Event> iterator = events.listIterator(events.size());
+      while (iterator.hasPrevious()) {
+        Event event = iterator.previous();
+        String author = event.author();
+        if (author != null && !author.equals("user")) {
+          candidateAuthors.add(author);
+        }
       }
-      if (author.equals("user")) {
-        continue;
-      }
+    }
 
+    // Process candidate agents outside the synchronized block to maintain thread safety
+    for (String author : candidateAuthors) {
       if (author.equals(rootAgent.name())) {
         return rootAgent;
       }
