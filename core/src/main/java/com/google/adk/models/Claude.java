@@ -17,12 +17,14 @@
 package com.google.adk.models;
 
 import com.anthropic.client.AnthropicClient;
+import com.anthropic.core.http.StreamResponse;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.MessageParam.Role;
+import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.Tool;
 import com.anthropic.models.messages.ToolChoice;
@@ -39,6 +41,7 @@ import com.google.genai.types.FunctionCall;
 import com.google.genai.types.FunctionDeclaration;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.Part;
+import io.reactivex.rxjava3.core.BackpressureStrategy;
 import io.reactivex.rxjava3.core.Flowable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -81,7 +84,6 @@ public class Claude extends BaseLlm {
 
   @Override
   public Flowable<LlmResponse> generateContent(LlmRequest llmRequest, boolean stream) {
-    // TODO: Switch to streaming API.
     List<MessageParam> messages =
         llmRequest.contents().stream()
             .map(this::contentToAnthropicMessageParam)
@@ -132,11 +134,25 @@ public class Claude extends BaseLlm {
       paramsBuilder.toolChoice(toolChoice);
     }
 
-    var message = this.anthropicClient.messages().create(paramsBuilder.build());
-
-    logger.debug("Claude response: {}", message);
-
-    return Flowable.just(convertAnthropicResponseToLlmResponse(message));
+    if (stream) {
+      Flowable<RawMessageStreamEvent> streamEvents =
+          Flowable.create(
+              emitter -> {
+                try (StreamResponse<RawMessageStreamEvent> responseStream =
+                    this.anthropicClient.messages().createStreaming(paramsBuilder.build())) {
+                  responseStream.stream().forEach(emitter::onNext);
+                  emitter.onComplete();
+                } catch (Exception e) {
+                  emitter.onError(e);
+                }
+              },
+              BackpressureStrategy.BUFFER);
+      return ClaudeStream.processRawResponses(streamEvents);
+    } else {
+      var message = this.anthropicClient.messages().create(paramsBuilder.build());
+      logger.debug("Claude response: {}", message);
+      return Flowable.just(convertAnthropicResponseToLlmResponse(message));
+    }
   }
 
   private Role toClaudeRole(String role) {
