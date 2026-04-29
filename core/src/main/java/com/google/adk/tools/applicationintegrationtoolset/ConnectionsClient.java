@@ -234,6 +234,9 @@ public class ConnectionsClient {
     boolean operationDone = false;
     Map<String, Object> operationResponse = null;
 
+    int backoffDelay = 250;
+    int maxBackoffDelay = 5000;
+
     while (!operationDone) {
       String getOperationUrl = String.format("%s/v1/%s", CONNECTOR_URL, operationId);
       HttpResponse<String> response = executeApiCall(getOperationUrl);
@@ -245,7 +248,8 @@ public class ConnectionsClient {
       }
 
       if (!operationDone) {
-        Thread.sleep(1000);
+        Thread.sleep(backoffDelay);
+        backoffDelay = Math.min(backoffDelay * 2, maxBackoffDelay);
       }
     }
     return operationResponse;
