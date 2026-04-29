@@ -23,6 +23,8 @@ import com.google.adk.events.ToolConfirmation;
 import com.google.adk.memory.SearchMemoryResponse;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.reactivex.rxjava3.core.Single;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -66,10 +68,19 @@ public class ToolContext extends CallbackContext {
     this.toolConfirmation = Optional.ofNullable(toolConfirmation);
   }
 
-  @SuppressWarnings("unused")
-  private void requestCredential() {
-    // TODO: b/414678311 - Implement credential request logic. Make this public.
-    throw new UnsupportedOperationException("Credential request not implemented yet.");
+  /**
+   * Requests credentials for the given auth ID.
+   *
+   * @param authId The ID of the authentication configuration.
+   * @param params Additional parameters for the credential request.
+   */
+  public void requestCredential(String authId, @Nullable Map<String, Object> params) {
+    this.eventActions.requestedAuthConfigs().put(authId, params != null ? params : new HashMap<>());
+  }
+
+  /** Requests credentials for the given auth ID. */
+  public void requestCredential(String authId) {
+    requestCredential(authId, null);
   }
 
   @SuppressWarnings("unused")
