@@ -60,6 +60,15 @@ public final class ConfigAgentUtilsTest {
   }
 
   @Test
+  public void fromConfig_pathTraversal_throwsException() {
+    String traversalPath = "../../../etc/passwd";
+    ConfigurationException exception =
+        assertThrows(
+            ConfigurationException.class, () -> ConfigAgentUtils.fromConfig(traversalPath));
+    assertThat(exception).hasMessageThat().isEqualTo("Invalid config path: " + traversalPath);
+  }
+
+  @Test
   public void fromConfig_invalidYaml_throwsException() throws IOException {
     File configFile = tempFolder.newFile("invalid.yaml");
     Files.writeString(configFile.toPath(), "name: test\n  description: invalid indent");
