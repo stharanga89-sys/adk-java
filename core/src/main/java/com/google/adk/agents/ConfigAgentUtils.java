@@ -146,7 +146,13 @@ public final class ConfigAgentUtils {
    * @throws ConfigurationException if loading fails
    */
   public static BaseAgent fromConfig(String configPath) throws ConfigurationException {
-    File configFile = new File(configPath);
+    Path path = Paths.get(configPath).normalize();
+    if (path.toString().contains("..")) {
+      logger.error("Path traversal detected in config path: {}", configPath);
+      throw new ConfigurationException("Invalid config path: " + configPath);
+    }
+
+    File configFile = path.toFile();
     if (!configFile.exists()) {
       logger.error("Config file not found: {}", configPath);
       throw new ConfigurationException("Config file not found: " + configPath);
