@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.Nullable;
 
@@ -113,10 +114,23 @@ abstract class ApiClient {
   /** Sends a Http request given the http method, path, and request json string. */
   public abstract ApiResponse request(String httpMethod, String path, String requestJson);
 
+  private static final String SDK_VERSION;
+
+  static {
+    String version = "unknown";
+    try {
+      Properties properties = new Properties();
+      properties.load(ApiClient.class.getResourceAsStream("/adk-version.properties"));
+      version = properties.getProperty("adk.version", "unknown");
+    } catch (Exception e) {
+      // Ignore and use default
+    }
+    SDK_VERSION = version;
+  }
+
   /** Returns the library version. */
   static String libraryVersion() {
-    // TODO: Automate revisions to the SDK library version.
-    String libraryLabel = "google-genai-sdk/0.1.0";
+    String libraryLabel = "google-genai-sdk/" + SDK_VERSION;
     String languageLabel = "gl-java/" + JAVA_VERSION.value();
     return libraryLabel + " " + languageLabel;
   }
