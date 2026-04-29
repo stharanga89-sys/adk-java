@@ -208,6 +208,10 @@ public final class TestUtils {
     return new TestBaseAgent(name, eventSupplier, /* subAgents= */ ImmutableList.of());
   }
 
+  /**
+   * @deprecated Use {@link #createTestAgentBuilder(BaseLlm)} and call {@code build()} instead.
+   */
+  @Deprecated
   // TODO: b/414071046 Deprecate.
   public static LlmAgent createTestAgent(BaseLlm llm) {
     return createTestAgentBuilder(llm).build();
