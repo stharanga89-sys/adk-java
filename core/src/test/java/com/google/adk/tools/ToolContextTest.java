@@ -14,6 +14,8 @@ import com.google.adk.events.ToolConfirmation;
 import com.google.adk.sessions.Session;
 import com.google.common.collect.ImmutableList;
 import io.reactivex.rxjava3.core.Single;
+import java.util.Map;
+import com.google.common.collect.ImmutableMap;
 import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
@@ -127,5 +129,25 @@ public final class ToolContextTest {
     toolContext.requestConfirmation(null);
     assertThat(toolContext.actions().requestedToolConfirmations())
         .containsExactly("testId", ToolConfirmation.builder().hint(null).payload(null).build());
+  }
+
+
+  @Test
+  public void requestCredential_withParams_setsRequestedAuthConfigs() {
+    ToolContext toolContext = ToolContext.builder(mockInvocationContext).build();
+    Map<String, Object> params = ImmutableMap.of("param1", "value1");
+    toolContext.requestCredential("testAuthId", params);
+
+    assertThat(toolContext.actions().requestedAuthConfigs())
+        .containsExactly("testAuthId", params);
+  }
+
+  @Test
+  public void requestCredential_withoutParams_setsRequestedAuthConfigsEmpty() {
+    ToolContext toolContext = ToolContext.builder(mockInvocationContext).build();
+    toolContext.requestCredential("testAuthId");
+
+    assertThat(toolContext.actions().requestedAuthConfigs())
+        .containsExactly("testAuthId", ImmutableMap.of());
   }
 }
