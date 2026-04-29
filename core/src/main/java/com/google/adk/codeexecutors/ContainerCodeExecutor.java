@@ -33,6 +33,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +100,17 @@ public class ContainerCodeExecutor extends BaseCodeExecutor {
     }
     this.baseUrl = baseUrl;
     this.image = requireNonNullElse(image, DEFAULT_IMAGE_TAG);
-    this.dockerPath = dockerPath == null ? null : Paths.get(dockerPath).toAbsolutePath().toString();
+    if (dockerPath != null) {
+      Path path = Paths.get(dockerPath).normalize();
+      Path basePath = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
+      Path resolvedPath = basePath.resolve(path).toAbsolutePath().normalize();
+      if (!resolvedPath.startsWith(basePath)) {
+        throw new IllegalArgumentException("Invalid Docker path: " + dockerPath);
+      }
+      this.dockerPath = resolvedPath.toString();
+    } else {
+      this.dockerPath = null;
+    }
 
     if (baseUrl != null) {
       var config =
