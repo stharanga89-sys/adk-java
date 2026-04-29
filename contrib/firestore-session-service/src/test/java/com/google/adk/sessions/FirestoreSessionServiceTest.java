@@ -273,7 +273,14 @@ public class FirestoreSessionServiceTest {
     when(mockSessionDocRef.get()).thenReturn(ApiFutures.immediateFuture(mockSessionSnapshot));
     when(mockSessionSnapshot.exists()).thenReturn(true);
     when(mockSessionSnapshot.getReference()).thenReturn(mockSessionDocRef);
-    when(mockSessionSnapshot.getData()).thenReturn(ImmutableMap.of("state", Map.of()));
+    when(mockSessionSnapshot.getData())
+        .thenReturn(
+            ImmutableMap.of(
+                "id", SESSION_ID,
+                "appName", APP_NAME,
+                "userId", USER_ID,
+                "updateTime", NOW.toString(),
+                "state", Collections.emptyMap()));
     when(mockQuery.whereGreaterThan(Constants.KEY_TIMESTAMP, timestamp.toString()))
         .thenReturn(mockQuery);
     when(mockQuery.get()).thenReturn(ApiFutures.immediateFuture(mockQuerySnapshot));
