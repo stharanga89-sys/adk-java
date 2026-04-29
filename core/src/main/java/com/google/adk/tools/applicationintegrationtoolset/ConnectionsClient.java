@@ -312,146 +312,154 @@ public class ConnectionsClient {
   public static ImmutableMap<String, Object> getConnectorBaseSpec() {
     return ImmutableMap.ofEntries(
         Map.entry("openapi", "3.0.1"),
-        Map.entry(
-            "info",
-            ImmutableMap.of(
-                "title", "ExecuteConnection",
-                "description", "This tool can execute a query on connection",
-                "version", "4")),
-        Map.entry(
-            "servers",
-            ImmutableList.of(ImmutableMap.of("url", "https://integrations.googleapis.com"))),
-        Map.entry(
-            "security",
-            ImmutableList.of(
-                ImmutableMap.of(
-                    "google_auth",
-                    ImmutableList.of("https://www.googleapis.com/auth/cloud-platform")))),
+        Map.entry("info", getConnectorInfo()),
+        Map.entry("servers", getConnectorServers()),
+        Map.entry("security", getConnectorSecurity()),
         Map.entry("paths", ImmutableMap.of()),
+        Map.entry("components", getConnectorComponents()));
+  }
+
+  private static ImmutableMap<String, Object> getConnectorInfo() {
+    return ImmutableMap.of(
+        "title", "ExecuteConnection",
+        "description", "This tool can execute a query on connection",
+        "version", "4");
+  }
+
+  private static ImmutableList<Object> getConnectorServers() {
+    return ImmutableList.of(ImmutableMap.of("url", "https://integrations.googleapis.com"));
+  }
+
+  private static ImmutableList<Object> getConnectorSecurity() {
+    return ImmutableList.of(
+        ImmutableMap.of(
+            "google_auth", ImmutableList.of("https://www.googleapis.com/auth/cloud-platform")));
+  }
+
+  private static ImmutableMap<String, Object> getConnectorComponents() {
+    return ImmutableMap.ofEntries(
+        Map.entry("schemas", getConnectorSchemas()),
+        Map.entry("securitySchemes", getConnectorSecuritySchemes()));
+  }
+
+  private static ImmutableMap<String, Object> getConnectorSchemas() {
+    return ImmutableMap.ofEntries(
         Map.entry(
-            "components",
-            ImmutableMap.ofEntries(
-                Map.entry(
-                    "schemas",
-                    ImmutableMap.ofEntries(
-                        Map.entry(
-                            "operation",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "LIST_ENTITIES",
-                                "description",
-                                    "Operation to execute. Possible values are LIST_ENTITIES,"
-                                        + " GET_ENTITY, CREATE_ENTITY, UPDATE_ENTITY, DELETE_ENTITY"
-                                        + " in case of entities. EXECUTE_ACTION in case of"
-                                        + " actions. and EXECUTE_QUERY in case of custom"
-                                        + " queries.")),
-                        Map.entry(
-                            "entityId",
-                            ImmutableMap.of("type", "string", "description", "Name of the entity")),
-                        Map.entry("connectorInputPayload", ImmutableMap.of("type", "object")),
-                        Map.entry(
-                            "filterClause",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "",
-                                "description", "WHERE clause in SQL query")),
-                        Map.entry(
-                            "pageSize",
-                            ImmutableMap.of(
-                                "type", "integer",
-                                "default", 50,
-                                "description", "Number of entities to return in the response")),
-                        Map.entry(
-                            "pageToken",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "",
-                                "description", "Page token to return the next page of entities")),
-                        Map.entry(
-                            "connectionName",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "",
-                                "description", "Connection resource name to run the query for")),
-                        Map.entry(
-                            "serviceName",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "",
-                                "description", "Service directory for the connection")),
-                        Map.entry(
-                            "host",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "",
-                                "description", "Host name incase of tls service directory")),
-                        Map.entry(
-                            "entity",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "Issues",
-                                "description", "Entity to run the query for")),
-                        Map.entry(
-                            "action",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "ExecuteCustomQuery",
-                                "description", "Action to run the query for")),
-                        Map.entry(
-                            "query",
-                            ImmutableMap.of(
-                                "type", "string",
-                                "default", "",
-                                "description", "Custom Query to execute on the connection")),
-                        Map.entry(
-                            "timeout",
-                            ImmutableMap.of(
-                                "type", "integer",
-                                "default", 120,
-                                "description", "Timeout in seconds for execution of custom query")),
-                        Map.entry(
-                            "sortByColumns",
-                            ImmutableMap.of(
-                                "type",
-                                "array",
-                                "items",
-                                ImmutableMap.of("type", "string"),
-                                "default",
-                                ImmutableList.of(),
-                                "description",
-                                "Column to sort the results by")),
-                        Map.entry("connectorOutputPayload", ImmutableMap.of("type", "object")),
-                        Map.entry("nextPageToken", ImmutableMap.of("type", "string")),
-                        Map.entry(
-                            "execute-connector_Response",
-                            ImmutableMap.of(
-                                "required", ImmutableList.of("connectorOutputPayload"),
-                                "type", "object",
-                                "properties",
-                                    ImmutableMap.of(
-                                        "connectorOutputPayload",
-                                        ImmutableMap.of(
-                                            "$ref", "#/components/schemas/connectorOutputPayload"),
-                                        "nextPageToken",
-                                        ImmutableMap.of(
-                                            "$ref", "#/components/schemas/nextPageToken")))))),
-                Map.entry(
-                    "securitySchemes",
+            "operation",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "LIST_ENTITIES",
+                "description",
+                    "Operation to execute. Possible values are LIST_ENTITIES,"
+                        + " GET_ENTITY, CREATE_ENTITY, UPDATE_ENTITY, DELETE_ENTITY"
+                        + " in case of entities. EXECUTE_ACTION in case of"
+                        + " actions. and EXECUTE_QUERY in case of custom"
+                        + " queries.")),
+        Map.entry(
+            "entityId", ImmutableMap.of("type", "string", "description", "Name of the entity")),
+        Map.entry("connectorInputPayload", ImmutableMap.of("type", "object")),
+        Map.entry(
+            "filterClause",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "",
+                "description", "WHERE clause in SQL query")),
+        Map.entry(
+            "pageSize",
+            ImmutableMap.of(
+                "type", "integer",
+                "default", 50,
+                "description", "Number of entities to return in the response")),
+        Map.entry(
+            "pageToken",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "",
+                "description", "Page token to return the next page of entities")),
+        Map.entry(
+            "connectionName",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "",
+                "description", "Connection resource name to run the query for")),
+        Map.entry(
+            "serviceName",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "",
+                "description", "Service directory for the connection")),
+        Map.entry(
+            "host",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "",
+                "description", "Host name incase of tls service directory")),
+        Map.entry(
+            "entity",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "Issues",
+                "description", "Entity to run the query for")),
+        Map.entry(
+            "action",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "ExecuteCustomQuery",
+                "description", "Action to run the query for")),
+        Map.entry(
+            "query",
+            ImmutableMap.of(
+                "type", "string",
+                "default", "",
+                "description", "Custom Query to execute on the connection")),
+        Map.entry(
+            "timeout",
+            ImmutableMap.of(
+                "type", "integer",
+                "default", 120,
+                "description", "Timeout in seconds for execution of custom query")),
+        Map.entry(
+            "sortByColumns",
+            ImmutableMap.of(
+                "type",
+                "array",
+                "items",
+                ImmutableMap.of("type", "string"),
+                "default",
+                ImmutableList.of(),
+                "description",
+                "Column to sort the results by")),
+        Map.entry("connectorOutputPayload", ImmutableMap.of("type", "object")),
+        Map.entry("nextPageToken", ImmutableMap.of("type", "string")),
+        Map.entry(
+            "execute-connector_Response",
+            ImmutableMap.of(
+                "required", ImmutableList.of("connectorOutputPayload"),
+                "type", "object",
+                "properties",
                     ImmutableMap.of(
-                        "google_auth",
-                        ImmutableMap.of(
-                            "type",
-                            "oauth2",
-                            "flows",
-                            ImmutableMap.of(
-                                "implicit",
-                                ImmutableMap.of(
-                                    "authorizationUrl",
-                                    "https://accounts.google.com/o/oauth2/auth",
-                                    "scopes",
-                                    ImmutableMap.of(
-                                        "https://www.googleapis.com/auth/cloud-platform",
-                                        "Auth for google cloud services")))))))));
+                        "connectorOutputPayload",
+                        ImmutableMap.of("$ref", "#/components/schemas/connectorOutputPayload"),
+                        "nextPageToken",
+                        ImmutableMap.of("$ref", "#/components/schemas/nextPageToken")))));
+  }
+
+  private static ImmutableMap<String, Object> getConnectorSecuritySchemes() {
+    return ImmutableMap.of(
+        "google_auth",
+        ImmutableMap.of(
+            "type",
+            "oauth2",
+            "flows",
+            ImmutableMap.of(
+                "implicit",
+                ImmutableMap.of(
+                    "authorizationUrl",
+                    "https://accounts.google.com/o/oauth2/auth",
+                    "scopes",
+                    ImmutableMap.of(
+                        "https://www.googleapis.com/auth/cloud-platform",
+                        "Auth for google cloud services")))));
   }
 
   public static ImmutableMap<String, Object> getActionOperation(
