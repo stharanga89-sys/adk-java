@@ -88,7 +88,6 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
       wsSession.close(CloseStatus.SERVER_ERROR.withReason("Invalid URI"));
       return;
     }
-    String path = uri.getPath();
     log.info("WebSocket connection established: {} from {}", wsSession.getId(), uri);
 
     MultiValueMap<String, String> queryParams =
@@ -97,26 +96,7 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
     String userId = queryParams.getFirst("user_id");
     String sessionId = queryParams.getFirst("session_id");
 
-    if (appName == null || appName.trim().isEmpty()) {
-      log.warn(
-          "WebSocket connection for session {} rejected: app_name query parameter is required and"
-              + " cannot be empty. URI: {}",
-          wsSession.getId(),
-          uri);
-      wsSession.close(
-          CloseStatus.POLICY_VIOLATION.withReason(
-              "app_name query parameter is required and cannot be empty"));
-      return;
-    }
-    if (sessionId == null || sessionId.trim().isEmpty()) {
-      log.warn(
-          "WebSocket connection for session {} rejected: session_id query parameter is required"
-              + " and cannot be empty. URI: {}",
-          wsSession.getId(),
-          uri);
-      wsSession.close(
-          CloseStatus.POLICY_VIOLATION.withReason(
-              "session_id query parameter is required and cannot be empty"));
+    if (!validateQueryParams(wsSession, uri, appName, sessionId)) {
       return;
     }
 
@@ -133,9 +113,58 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
             .setStreamingMode(StreamingMode.BIDI)
             .build();
 
-    Session session;
+    Session session = retrieveSession(wsSession, appName, userId, sessionId);
+    if (session == null) {
+      return;
+    }
+
+    LiveRequestQueue liveRequestQueue = new LiveRequestQueue();
+    wsSession.getAttributes().put(LIVE_REQUEST_QUEUE_ATTR, liveRequestQueue);
+
+    Runner runner = retrieveRunner(wsSession, appName);
+    if (runner == null) {
+      return;
+    }
+
+    Flowable<Event> eventStream = runner.runLive(session, liveRequestQueue, runConfig);
+
+    Disposable disposable = subscribeToEventStream(wsSession, eventStream);
+    wsSession.getAttributes().put(LIVE_SUBSCRIPTION_ATTR, disposable);
+    log.debug("Live run started for WebSocket session {}", wsSession.getId());
+  }
+
+  private boolean validateQueryParams(
+      WebSocketSession wsSession, URI uri, String appName, String sessionId) throws IOException {
+    if (appName == null || appName.trim().isEmpty()) {
+      log.warn(
+          "WebSocket connection for session {} rejected: app_name query parameter is required and"
+              + " cannot be empty. URI: {}",
+          wsSession.getId(),
+          uri);
+      wsSession.close(
+          CloseStatus.POLICY_VIOLATION.withReason(
+              "app_name query parameter is required and cannot be empty"));
+      return false;
+    }
+    if (sessionId == null || sessionId.trim().isEmpty()) {
+      log.warn(
+          "WebSocket connection for session {} rejected: session_id query parameter is required"
+              + " and cannot be empty. URI: {}",
+          wsSession.getId(),
+          uri);
+      wsSession.close(
+          CloseStatus.POLICY_VIOLATION.withReason(
+              "session_id query parameter is required and cannot be empty"));
+      return false;
+    }
+    return true;
+  }
+
+  private Session retrieveSession(
+      WebSocketSession wsSession, String appName, String userId, String sessionId)
+      throws IOException {
     try {
-      session =
+      Session session =
           sessionService.getSession(appName, userId, sessionId, Optional.empty()).blockingGet();
       if (session == null) {
         log.warn(
@@ -144,8 +173,9 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
             userId,
             sessionId);
         wsSession.close(new CloseStatus(WEBSOCKET_PROTOCOL_ERROR, "Session not found"));
-        return;
+        return null;
       }
+      return session;
     } catch (Exception e) {
       log.error(
           "Error retrieving session for WebSocket: app={}, user={}, id={}",
@@ -154,91 +184,84 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
           sessionId,
           e);
       wsSession.close(CloseStatus.SERVER_ERROR.withReason("Failed to retrieve session"));
-      return;
+      return null;
     }
+  }
 
-    LiveRequestQueue liveRequestQueue = new LiveRequestQueue();
-    wsSession.getAttributes().put(LIVE_REQUEST_QUEUE_ATTR, liveRequestQueue);
-
-    Runner runner;
+  private Runner retrieveRunner(WebSocketSession wsSession, String appName) throws IOException {
     try {
-      runner = this.runnerService.getRunner(appName);
+      return this.runnerService.getRunner(appName);
     } catch (ResponseStatusException e) {
       log.error(
           "Failed to get runner for app {} during WebSocket connection: {}",
           appName,
           e.getMessage());
       wsSession.close(CloseStatus.SERVER_ERROR.withReason("Runner unavailable: " + e.getReason()));
-      return;
+      return null;
     }
+  }
 
-    Flowable<Event> eventStream = runner.runLive(session, liveRequestQueue, runConfig);
-
-    Disposable disposable =
-        eventStream
-            .subscribeOn(Schedulers.io()) // Offload runner work
-            .observeOn(Schedulers.io()) // Send messages on I/O threads
-            .subscribe(
-                event -> {
-                  try {
-                    String jsonEvent = objectMapper.writeValueAsString(event);
-                    log.debug(
-                        "Sending event via WebSocket session {}: {}", wsSession.getId(), jsonEvent);
-                    wsSession.sendMessage(new TextMessage(jsonEvent));
-                  } catch (JsonProcessingException e) {
-                    log.error(
-                        "Error serializing event to JSON for WebSocket session {}",
-                        wsSession.getId(),
-                        e);
-                    // Decide if to close session or just log
-                  } catch (IOException e) {
-                    log.error(
-                        "IOException sending message via WebSocket session {}",
-                        wsSession.getId(),
-                        e);
-                    // This might mean the session is already closed or problematic
-                    // Consider closing/disposing here
-                    try {
-                      wsSession.close(CloseStatus.SERVER_ERROR.withReason("Error sending message"));
-                    } catch (IOException closeException) {
-                      log.warn(
-                          "Failed to close WebSocket connection after send error: {}",
-                          closeException.getMessage());
-                    }
-                  }
-                },
-                error -> {
-                  log.error(
-                      "Error in run_live stream for WebSocket session {}: {}",
-                      wsSession.getId(),
-                      error.getMessage(),
-                      error);
-                  String reason = error.getMessage() != null ? error.getMessage() : "Unknown error";
-                  try {
-                    wsSession.close(
-                        new CloseStatus(
-                            WEBSOCKET_INTERNAL_SERVER_ERROR,
-                            reason.substring(
-                                0, Math.min(reason.length(), WEBSOCKET_MAX_BYTES_FOR_REASON))));
-                  } catch (IOException closeException) {
-                    log.warn(
-                        "Failed to close WebSocket connection after stream error: {}",
-                        closeException.getMessage());
-                  }
-                },
-                () -> {
-                  log.debug(
-                      "run_live stream completed for WebSocket session {}", wsSession.getId());
-                  try {
-                    wsSession.close(CloseStatus.NORMAL);
-                  } catch (IOException closeException) {
-                    log.warn(
-                        "Failed to close WebSocket connection normally: {}",
-                        closeException.getMessage());
-                  }
-                });
-    wsSession.getAttributes().put(LIVE_SUBSCRIPTION_ATTR, disposable);
-    log.debug("Live run started for WebSocket session {}", wsSession.getId());
+  private Disposable subscribeToEventStream(
+      WebSocketSession wsSession, Flowable<Event> eventStream) {
+    return eventStream
+        .subscribeOn(Schedulers.io()) // Offload runner work
+        .observeOn(Schedulers.io()) // Send messages on I/O threads
+        .subscribe(
+            event -> {
+              try {
+                String jsonEvent = objectMapper.writeValueAsString(event);
+                log.debug(
+                    "Sending event via WebSocket session {}: {}", wsSession.getId(), jsonEvent);
+                wsSession.sendMessage(new TextMessage(jsonEvent));
+              } catch (JsonProcessingException e) {
+                log.error(
+                    "Error serializing event to JSON for WebSocket session {}",
+                    wsSession.getId(),
+                    e);
+                // Decide if to close session or just log
+              } catch (IOException e) {
+                log.error(
+                    "IOException sending message via WebSocket session {}", wsSession.getId(), e);
+                // This might mean the session is already closed or problematic
+                // Consider closing/disposing here
+                try {
+                  wsSession.close(CloseStatus.SERVER_ERROR.withReason("Error sending message"));
+                } catch (IOException closeException) {
+                  log.warn(
+                      "Failed to close WebSocket connection after send error: {}",
+                      closeException.getMessage());
+                }
+              }
+            },
+            error -> {
+              log.error(
+                  "Error in run_live stream for WebSocket session {}: {}",
+                  wsSession.getId(),
+                  error.getMessage(),
+                  error);
+              String reason = error.getMessage() != null ? error.getMessage() : "Unknown error";
+              try {
+                wsSession.close(
+                    new CloseStatus(
+                        WEBSOCKET_INTERNAL_SERVER_ERROR,
+                        reason.substring(
+                            0, Math.min(reason.length(), WEBSOCKET_MAX_BYTES_FOR_REASON))));
+              } catch (IOException closeException) {
+                log.warn(
+                    "Failed to close WebSocket connection after stream error: {}",
+                    closeException.getMessage());
+              }
+            },
+            () -> {
+              log.debug("run_live stream completed for WebSocket session {}", wsSession.getId());
+              try {
+                wsSession.close(CloseStatus.NORMAL);
+              } catch (IOException closeException) {
+                log.warn(
+                    "Failed to close WebSocket connection normally: {}",
+                    closeException.getMessage());
+              }
+            });
   }
 
   @Override
