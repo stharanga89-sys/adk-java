@@ -86,13 +86,8 @@ public class ContainerCodeExecutor extends BaseCodeExecutor {
     return new ContainerCodeExecutor(null, null, dockerPath);
   }
 
-  /**
-   * Initializes the ContainerCodeExecutor. Either dockerPath or image must be set.
-   *
-   * @deprecated Use one of the static factory methods instead.
-   */
-  @Deprecated
-  public ContainerCodeExecutor(String baseUrl, String image, String dockerPath) {
+  /** Initializes the ContainerCodeExecutor. Either dockerPath or image must be set. */
+  private ContainerCodeExecutor(String baseUrl, String image, String dockerPath) {
     if (image == null && dockerPath == null) {
       throw new IllegalArgumentException(
           "Either image or dockerPath must be set for ContainerCodeExecutor.");

@@ -1,0 +1,6 @@
+🧹 [Code Health] Remove deprecated constructor in ContainerCodeExecutor
+
+🎯 **What:** The ContainerCodeExecutor constructor had its @Deprecated and @deprecated tags removed, and its visibility changed from public to private.
+💡 **Why:** It was only used internally by the public static factory methods within the same class, so it didn't need to be public or deprecated. This improves code cleanliness.
+✅ **Verification:** Verified by checking that the static factory methods (fromImage, fromDockerPath) are the only ones using it. Also ran the maven format to ensure there were no structural or syntax issues.
+✨ **Result:** A cleaner constructor with unnecessary deprecated tags removed and visibility correctly restricted.
