@@ -24,7 +24,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.cfg.MutableConfigOverride;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 
 /** The base class for the types that needs JSON serialization/deserialization capability. */
@@ -40,8 +49,29 @@ public abstract class JsonBaseModel {
             .setPropertyNamingStrategy(PropertyNamingStrategies.LOWER_CAMEL_CASE)
             // Register support for java.util.Optional
             .registerModule(new Jdk8Module())
-            // Register support for java.util.Date
-            .registerModule(new JavaTimeModule()) // TODO: echo sec module replace, locale
+            // Register support for java.time.Instant with epoch seconds
+            .registerModule(
+                new SimpleModule()
+                    .addSerializer(
+                        Instant.class,
+                        new JsonSerializer<Instant>() {
+                          @Override
+                          public void serialize(
+                              Instant value, JsonGenerator gen, SerializerProvider serializers)
+                              throws IOException {
+                            gen.writeNumber(value.getEpochSecond());
+                          }
+                        })
+                    .addDeserializer(
+                        Instant.class,
+                        new JsonDeserializer<Instant>() {
+                          @Override
+                          public Instant deserialize(JsonParser p, DeserializationContext ctxt)
+                              throws IOException {
+                            return Instant.ofEpochSecond(p.getValueAsLong());
+                          }
+                        }))
+            .setLocale(Locale.getDefault())
             // Ignore unknown properties during deserialization
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
