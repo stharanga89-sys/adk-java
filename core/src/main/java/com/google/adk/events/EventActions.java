@@ -87,10 +87,6 @@ public class EventActions extends JsonBaseModel {
     return stateDelta;
   }
 
-  @Deprecated // Use stateDelta() and removeStateByKey() instead.
-  public void setStateDelta(ConcurrentMap<String, Object> stateDelta) {
-    this.stateDelta = stateDelta;
-  }
 
   /**
    * Removes a key from the state delta.
