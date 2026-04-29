@@ -22,6 +22,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.core.Single;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -189,15 +190,14 @@ public interface BaseSessionService {
   }
 
   /**
-   * Closes a session. This is currently a placeholder and may involve finalizing session state or
-   * performing cleanup actions in future implementations. The default implementation does nothing.
+   * Closes a session. The default implementation finalizes the session
+   * by updating its last update time to the current time to mark when
+   * the closing happened.
    *
    * @param session The session object to close.
    */
   default Completable closeSession(Session session) {
-    // Default implementation does nothing.
-    // TODO: Determine whether we want to finalize the session here.
-    return Completable.complete();
+    return Completable.fromAction(() -> session.lastUpdateTime(Instant.now()));
   }
 
   /**
