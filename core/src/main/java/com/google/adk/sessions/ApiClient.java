@@ -25,15 +25,34 @@ import com.google.common.collect.ImmutableMap;
 import com.google.genai.errors.GenAiIOException;
 import com.google.genai.types.HttpOptions;
 import java.io.IOException;
+import java.io.InputStream;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Properties;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.Nullable;
 
 /** Interface for an API client which issues HTTP requests to the GenAI APIs. */
 abstract class ApiClient {
   OkHttpClient httpClient;
+  private static final String SDK_VERSION;
+
+  static {
+    String version = "unknown";
+    try (InputStream is =
+        ApiClient.class.getResourceAsStream("/com/google/adk/sessions/version.properties")) {
+      if (is != null) {
+        Properties props = new Properties();
+        props.load(is);
+        version = props.getProperty("version", "unknown");
+      }
+    } catch (IOException e) {
+      // Ignore
+    }
+    SDK_VERSION = version;
+  }
+
   // For Google AI APIs
   final @Nullable String apiKey;
   // For Vertex AI APIs
@@ -115,8 +134,7 @@ abstract class ApiClient {
 
   /** Returns the library version. */
   static String libraryVersion() {
-    // TODO: Automate revisions to the SDK library version.
-    String libraryLabel = "google-genai-sdk/0.1.0";
+    String libraryLabel = "google-genai-sdk/" + SDK_VERSION;
     String languageLabel = "gl-java/" + JAVA_VERSION.value();
     return libraryLabel + " " + languageLabel;
   }
