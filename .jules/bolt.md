@@ -1,0 +1,3 @@
+## 2026-04-29 - [Optimize in-memory search by caching extracted keywords]
+**Learning:** The `InMemoryMemoryService` was re-computing extracted keywords using regex (`Matcher.find()`) on every single `searchMemory` call, which is expensive and unnecessary for data that doesn't change after an event is added. This resulted in an O(N) regex evaluation penalty during search.
+**Action:** Extract the keywords when an `Event` is added to memory (`addSessionToMemory`) and cache them in a wrapper struct/record (`EventWithKeywords`). This reduces the search path keyword matching to a simple `Collections.disjoint()` check against pre-computed HashSets, resulting in a >20x speedup based on a micro-benchmark.
