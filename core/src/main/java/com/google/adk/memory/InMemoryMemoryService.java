@@ -48,8 +48,8 @@ public final class InMemoryMemoryService implements BaseMemoryService {
   // Pattern to extract words, matching the Python version.
   private static final Pattern WORD_PATTERN = Pattern.compile("[A-Za-z]+");
 
-  /** Keys are "app_name/user_id", values are maps of "session_id" to a list of events. */
-  private final Map<String, Map<String, List<Event>>> sessionEvents;
+  /** Keys are "app_name/user_id", values are maps of "session_id" to a list of EventRecord. */
+  private final Map<String, Map<String, List<EventRecord>>> sessionEvents;
 
   public InMemoryMemoryService() {
     this.sessionEvents = new ConcurrentHashMap<>();
@@ -59,14 +59,29 @@ public final class InMemoryMemoryService implements BaseMemoryService {
     return appName + "/" + userId;
   }
 
+  private Set<String> extractKeywords(Event event) {
+    Set<String> wordsInEvent = new HashSet<>();
+    if (event.content().isPresent() && event.content().get().parts().isPresent()) {
+      for (Part part : event.content().get().parts().get()) {
+        if (!Strings.isNullOrEmpty(part.text().orElse(""))) {
+          Matcher matcher = WORD_PATTERN.matcher(part.text().get());
+          while (matcher.find()) {
+            wordsInEvent.add(matcher.group().toLowerCase(Locale.ROOT));
+          }
+        }
+      }
+    }
+    return wordsInEvent;
+  }
+
   @Override
   public Completable addSessionToMemory(Session session) {
     return Completable.fromAction(
         () -> {
           String key = userKey(session.appName(), session.userId());
-          Map<String, List<Event>> userSessions =
+          Map<String, List<EventRecord>> userSessions =
               sessionEvents.computeIfAbsent(key, k -> new ConcurrentHashMap<>());
-          ImmutableList<Event> nonEmptyEvents =
+          ImmutableList<EventRecord> nonEmptyEvents =
               session.events().stream()
                   .filter(
                       event ->
@@ -75,6 +90,7 @@ public final class InMemoryMemoryService implements BaseMemoryService {
                               .flatMap(c -> c.parts())
                               .filter(parts -> !parts.isEmpty())
                               .isPresent())
+                  .map(event -> new EventRecord(event, extractKeywords(event)))
                   .collect(toImmutableList());
           userSessions.put(session.id(), nonEmptyEvents);
         });
@@ -90,28 +106,16 @@ public final class InMemoryMemoryService implements BaseMemoryService {
             return SearchMemoryResponse.builder().build();
           }
 
-          Map<String, List<Event>> userSessions = sessionEvents.get(key);
+          Map<String, List<EventRecord>> userSessions = sessionEvents.get(key);
 
           ImmutableSet<String> wordsInQuery =
               ImmutableSet.copyOf(query.toLowerCase(Locale.ROOT).split("\\s+"));
 
           List<MemoryEntry> matchingMemories = new ArrayList<>();
 
-          for (List<Event> eventsInSession : userSessions.values()) {
-            for (Event event : eventsInSession) {
-              if (event.content().isEmpty() || event.content().get().parts().isEmpty()) {
-                continue;
-              }
-
-              Set<String> wordsInEvent = new HashSet<>();
-              for (Part part : event.content().get().parts().get()) {
-                if (!Strings.isNullOrEmpty(part.text().get())) {
-                  Matcher matcher = WORD_PATTERN.matcher(part.text().get());
-                  while (matcher.find()) {
-                    wordsInEvent.add(matcher.group().toLowerCase(Locale.ROOT));
-                  }
-                }
-              }
+          for (List<EventRecord> recordsInSession : userSessions.values()) {
+            for (EventRecord record : recordsInSession) {
+              Set<String> wordsInEvent = record.keywords();
 
               if (wordsInEvent.isEmpty()) {
                 continue;
@@ -120,9 +124,9 @@ public final class InMemoryMemoryService implements BaseMemoryService {
               if (!Collections.disjoint(wordsInQuery, wordsInEvent)) {
                 MemoryEntry memory =
                     MemoryEntry.builder()
-                        .content(event.content().get())
-                        .author(event.author())
-                        .timestamp(formatTimestamp(event.timestamp()))
+                        .content(record.event().content().get())
+                        .author(record.event().author())
+                        .timestamp(formatTimestamp(record.event().timestamp()))
                         .build();
                 matchingMemories.add(memory);
               }
