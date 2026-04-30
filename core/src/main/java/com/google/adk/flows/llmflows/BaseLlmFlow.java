@@ -509,153 +509,153 @@ public abstract class BaseLlmFlow implements BaseFlow {
               if (invocationContext.endInvocation()) {
                 return Flowable.empty();
               }
-
-              String eventIdForSendData = Event.generateEventId();
-              LlmAgent agent = (LlmAgent) invocationContext.agent();
-              BaseLlm llm =
-                  agent.resolvedModel().model().isPresent()
-                      ? agent.resolvedModel().model().get()
-                      : LlmRegistry.getLlm(agent.resolvedModel().modelName().get());
-              BaseLlmConnection connection = llm.connect(llmRequestAfterPreprocess);
-              Completable historySent =
-                  llmRequestAfterPreprocess.contents().isEmpty()
-                      ? Completable.complete()
-                      : connection
-                          .sendHistory(llmRequestAfterPreprocess.contents())
-                          .doOnComplete(
-                              () ->
-                                  Tracing.traceSendData(
-                                      Span.current(),
-                                      invocationContext,
-                                      eventIdForSendData,
-                                      llmRequestAfterPreprocess.contents()))
-                          .doOnError(
-                              error -> {
-                                Span span = Span.current();
-                                span.setStatus(StatusCode.ERROR, error.getMessage());
-                                span.recordException(error);
-                                Tracing.traceSendData(
-                                    Span.current(),
-                                    invocationContext,
-                                    eventIdForSendData,
-                                    llmRequestAfterPreprocess.contents());
-                              })
-                          .compose(Tracing.<Event>trace("send_data").setParent(spanContext));
-
-              Flowable<LiveRequest> liveRequests =
-                  invocationContext
-                      .liveRequestQueue()
-                      .get()
-                      .get()
-                      .doOnNext(
-                          request -> {
-                            if (!invocationContext.activeStreamingTools().isEmpty()) {
-                              for (ActiveStreamingTool activeStreamingTool :
-                                  invocationContext.activeStreamingTools().values()) {
-                                if (activeStreamingTool.stream() != null) {
-                                  activeStreamingTool.stream().send(request);
-                                }
-                              }
-                            }
-                          });
-              Disposable sendTask =
-                  historySent
-                      .observeOn(agent.executor().map(Schedulers::from).orElse(Schedulers.io()))
-                      .andThen(
-                          liveRequests
-                              .onBackpressureBuffer()
-                              .concatMapCompletable(
-                                  request -> {
-                                    if (request.content().isPresent()) {
-                                      return connection.sendContent(request.content().get());
-                                    } else if (request.blob().isPresent()) {
-                                      return connection.sendRealtime(request.blob().get());
-                                    }
-                                    return Completable.fromAction(connection::close);
-                                  }))
-                      .subscribeWith(
-                          new DisposableCompletableObserver() {
-                            @Override
-                            public void onComplete() {
-                              connection.close();
-                            }
-
-                            @Override
-                            public void onError(Throwable e) {
-                              connection.close(e);
-                            }
-                          });
-
-              Event.Builder liveEventBuilderTemplate =
-                  Event.builder()
-                      .invocationId(invocationContext.invocationId())
-                      .author(invocationContext.agent().name())
-                      .branch(invocationContext.branch().orElse(null));
-
-              Span span =
-                  Tracing.getTracer().spanBuilder("call_llm").setParent(spanContext).startSpan();
-              Context callLlmContext = spanContext.with(span);
-
-              Flowable<Event> receiveFlow =
-                  connection
-                      .receive()
-                      .flatMap(
-                          llmResponse -> {
-                            Event baseEventForThisLlmResponse =
-                                liveEventBuilderTemplate.id(Event.generateEventId()).build();
-                            return postprocess(
-                                invocationContext,
-                                baseEventForThisLlmResponse,
-                                llmRequestAfterPreprocess,
-                                llmResponse,
-                                callLlmContext);
-                          })
-                      .flatMap(
-                          event -> {
-                            Flowable<Event> events = Flowable.just(event);
-                            if (event.actions().transferToAgent().isPresent()) {
-                              BaseAgent rootAgent = invocationContext.agent().rootAgent();
-                              Optional<BaseAgent> nextAgent =
-                                  rootAgent.findAgent(event.actions().transferToAgent().get());
-                              if (nextAgent.isEmpty()) {
-                                throw new IllegalStateException(
-                                    "Agent not found: " + event.actions().transferToAgent().get());
-                              }
-                              Flowable<Event> nextAgentEvents =
-                                  Flowable.defer(
-                                      () -> {
-                                        try (Scope s = spanContext.makeCurrent()) {
-                                          return nextAgent.get().runLive(invocationContext);
-                                        }
-                                      });
-                              events = Flowable.concat(events, nextAgentEvents);
-                            }
-                            return events;
-                          })
-                      .doOnNext(
-                          event -> {
-                            ImmutableList<FunctionResponse> functionResponses =
-                                event.functionResponses();
-                            if (!functionResponses.isEmpty()) {
-                              invocationContext
-                                  .liveRequestQueue()
-                                  .get()
-                                  .content(event.content().get());
-                            }
-                            if (event.actions().transferToAgent().isPresent()
-                                || event.actions().endInvocation().orElse(false)) {
-                              sendTask.dispose();
-                              connection.close();
-                            }
-                          });
-
-              return Tracing.traceFlowable(
-                  callLlmContext,
-                  span,
-                  () ->
-                      receiveFlow.takeWhile(
-                          event -> !event.actions().endInvocation().orElse(false)));
+              return connectAndReceiveLive(
+                  invocationContext, llmRequestAfterPreprocess, spanContext);
             }));
+  }
+
+  private Flowable<Event> connectAndReceiveLive(
+      InvocationContext invocationContext,
+      LlmRequest llmRequestAfterPreprocess,
+      Context spanContext) {
+    String eventIdForSendData = Event.generateEventId();
+    LlmAgent agent = (LlmAgent) invocationContext.agent();
+    BaseLlm llm =
+        agent.resolvedModel().model().isPresent()
+            ? agent.resolvedModel().model().get()
+            : LlmRegistry.getLlm(agent.resolvedModel().modelName().get());
+    BaseLlmConnection connection = llm.connect(llmRequestAfterPreprocess);
+    Completable historySent =
+        llmRequestAfterPreprocess.contents().isEmpty()
+            ? Completable.complete()
+            : connection
+                .sendHistory(llmRequestAfterPreprocess.contents())
+                .doOnComplete(
+                    () ->
+                        Tracing.traceSendData(
+                            Span.current(),
+                            invocationContext,
+                            eventIdForSendData,
+                            llmRequestAfterPreprocess.contents()))
+                .doOnError(
+                    error -> {
+                      Span span = Span.current();
+                      span.setStatus(StatusCode.ERROR, error.getMessage());
+                      span.recordException(error);
+                      Tracing.traceSendData(
+                          Span.current(),
+                          invocationContext,
+                          eventIdForSendData,
+                          llmRequestAfterPreprocess.contents());
+                    })
+                .compose(Tracing.<Event>trace("send_data").setParent(spanContext));
+
+    Flowable<LiveRequest> liveRequests =
+        invocationContext
+            .liveRequestQueue()
+            .get()
+            .get()
+            .doOnNext(
+                request -> {
+                  if (!invocationContext.activeStreamingTools().isEmpty()) {
+                    for (ActiveStreamingTool activeStreamingTool :
+                        invocationContext.activeStreamingTools().values()) {
+                      if (activeStreamingTool.stream() != null) {
+                        activeStreamingTool.stream().send(request);
+                      }
+                    }
+                  }
+                });
+    Disposable sendTask =
+        historySent
+            .observeOn(agent.executor().map(Schedulers::from).orElse(Schedulers.io()))
+            .andThen(
+                liveRequests
+                    .onBackpressureBuffer()
+                    .concatMapCompletable(
+                        request -> {
+                          if (request.content().isPresent()) {
+                            return connection.sendContent(request.content().get());
+                          } else if (request.blob().isPresent()) {
+                            return connection.sendRealtime(request.blob().get());
+                          }
+                          return Completable.fromAction(connection::close);
+                        }))
+            .subscribeWith(
+                new DisposableCompletableObserver() {
+                  @Override
+                  public void onComplete() {
+                    connection.close();
+                  }
+
+                  @Override
+                  public void onError(Throwable e) {
+                    connection.close(e);
+                  }
+                });
+
+    Event.Builder liveEventBuilderTemplate =
+        Event.builder()
+            .invocationId(invocationContext.invocationId())
+            .author(invocationContext.agent().name())
+            .branch(invocationContext.branch().orElse(null));
+
+    Span span = Tracing.getTracer().spanBuilder("call_llm").setParent(spanContext).startSpan();
+    Context callLlmContext = spanContext.with(span);
+
+    Flowable<Event> receiveFlow =
+        connection
+            .receive()
+            .flatMap(
+                llmResponse -> {
+                  Event baseEventForThisLlmResponse =
+                      liveEventBuilderTemplate.id(Event.generateEventId()).build();
+                  return postprocess(
+                      invocationContext,
+                      baseEventForThisLlmResponse,
+                      llmRequestAfterPreprocess,
+                      llmResponse,
+                      callLlmContext);
+                })
+            .flatMap(
+                event -> {
+                  Flowable<Event> events = Flowable.just(event);
+                  if (event.actions().transferToAgent().isPresent()) {
+                    BaseAgent rootAgent = invocationContext.agent().rootAgent();
+                    Optional<BaseAgent> nextAgent =
+                        rootAgent.findAgent(event.actions().transferToAgent().get());
+                    if (nextAgent.isEmpty()) {
+                      throw new IllegalStateException(
+                          "Agent not found: " + event.actions().transferToAgent().get());
+                    }
+                    Flowable<Event> nextAgentEvents =
+                        Flowable.defer(
+                            () -> {
+                              try (Scope s = spanContext.makeCurrent()) {
+                                return nextAgent.get().runLive(invocationContext);
+                              }
+                            });
+                    events = Flowable.concat(events, nextAgentEvents);
+                  }
+                  return events;
+                })
+            .doOnNext(
+                event -> {
+                  ImmutableList<FunctionResponse> functionResponses = event.functionResponses();
+                  if (!functionResponses.isEmpty()) {
+                    invocationContext.liveRequestQueue().get().content(event.content().get());
+                  }
+                  if (event.actions().transferToAgent().isPresent()
+                      || event.actions().endInvocation().orElse(false)) {
+                    sendTask.dispose();
+                    connection.close();
+                  }
+                });
+
+    return Tracing.traceFlowable(
+        callLlmContext,
+        span,
+        () -> receiveFlow.takeWhile(event -> !event.actions().endInvocation().orElse(false)));
   }
 
   /**
