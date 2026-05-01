@@ -63,6 +63,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -772,29 +773,28 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    List<String> candidateAuthors = new ArrayList<>();
+    List<Event> events = session.events();
 
-    for (Event event : events) {
-      String author = event.author();
-      if (author == null) {
-        continue;
+    synchronized (events) {
+      ListIterator<Event> iter = events.listIterator(events.size());
+      while (iter.hasPrevious()) {
+        Event event = iter.previous();
+        String author = event.author();
+        if (author != null && !author.equals("user")) {
+          candidateAuthors.add(author);
+        }
       }
-      if (author.equals("user")) {
-        continue;
-      }
+    }
 
+    for (String author : candidateAuthors) {
       if (author.equals(rootAgent.name())) {
         return rootAgent;
       }
 
       Optional<BaseAgent> agent = rootAgent.findSubAgent(author);
 
-      if (agent.isEmpty()) {
-        continue;
-      }
-
-      if (this.isTransferableAcrossAgentTree(agent.get())) {
+      if (agent.isPresent() && this.isTransferableAcrossAgentTree(agent.get())) {
         return agent.get();
       }
     }

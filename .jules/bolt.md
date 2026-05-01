@@ -1,0 +1,3 @@
+## 2025-05-18 - Prevent O(N) allocation and deadlock during event traversal
+**Learning:** When traversing `Session.events()` backwards, creating a full copy (`new ArrayList<>(session.events())`) causes unnecessary O(N) memory allocation overhead. Iterating natively requires a `synchronized(session.events())` block with a `ListIterator` from `events.size()` to prevent `ConcurrentModificationException`. However, calling complex 'alien' methods (like `findSubAgent`) inside the lock can cause deadlocks.
+**Action:** Extract necessary candidate data (like author names) into a minimal temporary list while inside the `synchronized` block, and process the candidates outside the lock.
