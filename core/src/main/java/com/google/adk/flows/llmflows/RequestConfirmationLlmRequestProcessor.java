@@ -43,6 +43,8 @@ import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.core.Single;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,7 +61,7 @@ public class RequestConfirmationLlmRequestProcessor implements RequestProcessor 
   @Override
   public Single<RequestProcessor.RequestProcessingResult> processRequest(
       InvocationContext invocationContext, LlmRequest llmRequest) {
-    ImmutableList<Event> events = ImmutableList.copyOf(invocationContext.session().events());
+    List<Event> events = invocationContext.session().events();
     if (events.isEmpty()) {
       logger.trace(
           "No events are present in the session. Skipping request confirmation processing.");
@@ -78,54 +80,73 @@ public class RequestConfirmationLlmRequestProcessor implements RequestProcessor 
 
     // Search backwards from the event before confirmation for the corresponding
     // request_confirmation function calls emitted by the model.
-    for (int i = finalConfirmationEventIndex - 1; i >= 0; i--) {
-      Event event = events.get(i);
-      if (event.functionCalls().isEmpty()) {
-        continue;
+    Event targetEvent = null;
+    Map<String, ToolConfirmation> toolsToResumeWithConfirmation = new HashMap<>();
+    Map<String, FunctionCall> toolsToResumeWithArgs = new HashMap<>();
+
+    synchronized (events) {
+      if (finalConfirmationEventIndex <= 0 || finalConfirmationEventIndex > events.size()) {
+        return Single.just(RequestProcessingResult.create(llmRequest, ImmutableList.of()));
       }
+      ListIterator<Event> iterator = events.listIterator(finalConfirmationEventIndex);
+      int currentIndex = finalConfirmationEventIndex - 1;
+      while (iterator.hasPrevious()) {
+        Event event = iterator.previous();
+        if (event.functionCalls().isEmpty()) {
+          currentIndex--;
+          continue;
+        }
 
-      Map<String, ToolConfirmation> toolsToResumeWithConfirmation = new HashMap<>();
-      Map<String, FunctionCall> toolsToResumeWithArgs = new HashMap<>();
+        Map<String, ToolConfirmation> tempToolsToResumeWithConfirmation = new HashMap<>();
+        Map<String, FunctionCall> tempToolsToResumeWithArgs = new HashMap<>();
 
-      event.functionCalls().stream()
-          .filter(
-              fc ->
-                  fc.id().isPresent()
-                      && requestConfirmationFunctionResponses.containsKey(fc.id().get()))
-          .forEach(
-              fc ->
-                  getOriginalFunctionCall(fc)
-                      .ifPresent(
-                          ofc -> {
-                            toolsToResumeWithConfirmation.put(
-                                ofc.id().get(),
-                                requestConfirmationFunctionResponses.get(fc.id().get()));
-                            toolsToResumeWithArgs.put(ofc.id().get(), ofc);
-                          }));
+        event.functionCalls().stream()
+            .filter(
+                fc ->
+                    fc.id().isPresent()
+                        && requestConfirmationFunctionResponses.containsKey(fc.id().get()))
+            .forEach(
+                fc ->
+                    getOriginalFunctionCall(fc)
+                        .ifPresent(
+                            ofc -> {
+                              tempToolsToResumeWithConfirmation.put(
+                                  ofc.id().get(),
+                                  requestConfirmationFunctionResponses.get(fc.id().get()));
+                              tempToolsToResumeWithArgs.put(ofc.id().get(), ofc);
+                            }));
 
-      if (toolsToResumeWithConfirmation.isEmpty()) {
-        continue;
+        if (tempToolsToResumeWithConfirmation.isEmpty()) {
+          currentIndex--;
+          continue;
+        }
+
+        // If a tool has been confirmed, it might have been executed by a subsequent
+        // processor, or in a subsequent turn. We identify tools that have already been
+        // executed by checking for function responses with matching IDs in events that
+        // occurred *after* the user confirmation event.
+        ImmutableSet<String> alreadyConfirmedIds =
+            events.subList(finalConfirmationEventIndex + 1, events.size()).stream()
+                .flatMap(e -> e.functionResponses().stream())
+                .map(FunctionResponse::id)
+                .flatMap(Optional::stream)
+                .collect(toImmutableSet());
+        tempToolsToResumeWithConfirmation.keySet().removeAll(alreadyConfirmedIds);
+        tempToolsToResumeWithArgs.keySet().removeAll(alreadyConfirmedIds);
+
+        // If all confirmed tools in this event have already been processed, continue
+        // searching in older events.
+        if (!tempToolsToResumeWithConfirmation.isEmpty()) {
+          toolsToResumeWithConfirmation = tempToolsToResumeWithConfirmation;
+          toolsToResumeWithArgs = tempToolsToResumeWithArgs;
+          targetEvent = event;
+          break;
+        }
+        currentIndex--;
       }
+    }
 
-      // If a tool has been confirmed, it might have been executed by a subsequent
-      // processor, or in a subsequent turn. We identify tools that have already been
-      // executed by checking for function responses with matching IDs in events that
-      // occurred *after* the user confirmation event.
-      ImmutableSet<String> alreadyConfirmedIds =
-          events.subList(finalConfirmationEventIndex + 1, events.size()).stream()
-              .flatMap(e -> e.functionResponses().stream())
-              .map(FunctionResponse::id)
-              .flatMap(Optional::stream)
-              .collect(toImmutableSet());
-      toolsToResumeWithConfirmation.keySet().removeAll(alreadyConfirmedIds);
-      toolsToResumeWithArgs.keySet().removeAll(alreadyConfirmedIds);
-
-      // If all confirmed tools in this event have already been processed, continue
-      // searching in older events.
-      if (toolsToResumeWithConfirmation.isEmpty()) {
-        continue;
-      }
-
+    if (targetEvent != null && !toolsToResumeWithConfirmation.isEmpty()) {
       // If we found tools that were confirmed but not yet executed, execute them now.
       return assembleEvent(
               invocationContext,
@@ -146,28 +167,34 @@ public class RequestConfirmationLlmRequestProcessor implements RequestProcessor 
   }
 
   private static Optional<ConfirmationResult> findMostRecentConfirmations(
-      ImmutableList<Event> events) {
+      List<Event> events) {
     // Search backwards for the most recent user event that contains request confirmation
     // function responses.
-    for (int i = events.size() - 1; i >= 0; i--) {
-      Event event = events.get(i);
-      if (!Objects.equals(event.author(), "user") || event.functionResponses().isEmpty()) {
-        continue;
-      }
+    synchronized (events) {
+      ListIterator<Event> iterator = events.listIterator(events.size());
+      int currentIndex = events.size() - 1;
+      while (iterator.hasPrevious()) {
+        Event event = iterator.previous();
+        if (!Objects.equals(event.author(), "user") || event.functionResponses().isEmpty()) {
+          currentIndex--;
+          continue;
+        }
 
-      ImmutableMap<String, ToolConfirmation> confirmationsInEvent =
-          event.functionResponses().stream()
-              .filter(functionResponse -> functionResponse.id().isPresent())
-              .filter(
-                  functionResponse ->
-                      Objects.equals(
-                          functionResponse.name().orElse(null),
-                          REQUEST_CONFIRMATION_FUNCTION_CALL_NAME))
-              .map(RequestConfirmationLlmRequestProcessor::maybeCreateToolConfirmationEntry)
-              .flatMap(Optional::stream)
-              .collect(toImmutableMap(Map.Entry::getKey, Map.Entry::getValue));
-      if (!confirmationsInEvent.isEmpty()) {
-        return Optional.of(new ConfirmationResult(confirmationsInEvent, i));
+        ImmutableMap<String, ToolConfirmation> confirmationsInEvent =
+            event.functionResponses().stream()
+                .filter(functionResponse -> functionResponse.id().isPresent())
+                .filter(
+                    functionResponse ->
+                        Objects.equals(
+                            functionResponse.name().orElse(null),
+                            REQUEST_CONFIRMATION_FUNCTION_CALL_NAME))
+                .map(RequestConfirmationLlmRequestProcessor::maybeCreateToolConfirmationEntry)
+                .flatMap(Optional::stream)
+                .collect(toImmutableMap(Map.Entry::getKey, Map.Entry::getValue));
+        if (!confirmationsInEvent.isEmpty()) {
+          return Optional.of(new ConfirmationResult(confirmationsInEvent, currentIndex));
+        }
+        currentIndex--;
       }
     }
     return Optional.empty();
