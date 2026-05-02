@@ -772,10 +772,18 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    // ⚡ Bolt: Fetch the underlying array directly using toArray inside a synchronized block
+    // to copy the data safely. This is much faster than reverse() and avoids
+    // long-lived locks over alien methods or full backwards iteration block holding.
+    Event[] eventsArray;
+    List<Event> eventsList = session.events();
+    synchronized (eventsList) {
+      eventsArray = eventsList.toArray(new Event[0]);
+    }
 
-    for (Event event : events) {
+    // Traverse the array backwards
+    for (int i = eventsArray.length - 1; i >= 0; i--) {
+      Event event = eventsArray[i];
       String author = event.author();
       if (author == null) {
         continue;
