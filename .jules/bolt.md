@@ -1,0 +1,3 @@
+## 2024-05-04 - Fast Backwards Traversal of Session Events
+**Learning:** Traversing `Session.events()` backwards using `new ArrayList<>(...)` and `Collections.reverse()` causes unnecessary O(N) list allocations and O(N) reverse operations. In addition, iterating `Collections.synchronizedList` directly with an iterator without a `synchronized` block risks `ConcurrentModificationException`.
+**Action:** Use `.toArray(new Type[0])` inside a tight `synchronized(events)` block to get a snapshot, then iterate the array backwards. This avoids allocations, lock-holding deadlocks, and thread-safety bugs.
