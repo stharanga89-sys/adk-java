@@ -1,0 +1,3 @@
+## 2025-05-18 - Avoid O(N) list allocations and Collections.reverse() for backwards Session.events() traversal
+**Learning:** Traversing synchronized collections like `Session.events()` backwards by calling `new ArrayList<>(session.events())` followed by `Collections.reverse(events)` forces an O(N) allocation of a new `ArrayList` object, which is slow and memory-intensive, especially on hot paths like agent dispatch in `Runner.java`.
+**Action:** When traversing `Session.events()` backwards, avoid creating new Collections objects. Instead, capture a fast array snapshot using `.toArray(new Type[0])` inside a tight `synchronized(events)` block, then iterate the primitive array backwards using a simple `for` loop.
