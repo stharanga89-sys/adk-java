@@ -61,8 +61,8 @@ import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.subjects.CompletableSubject;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -772,30 +772,37 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    // ⚡ Bolt: Fast backwards iteration without unconditional O(N) list allocation.
+    // We lock the session events list and iterate backward via ListIterator because
+    // this loop almost always exits very early (usually the last or second-to-last event).
+    // An unconditional new ArrayList<>(...) + Collections.reverse() here creates an
+    // unnecessary O(N) allocation that grows with session length.
+    List<Event> events = session.events();
+    synchronized (events) {
+      ListIterator<Event> iterator = events.listIterator(events.size());
+      while (iterator.hasPrevious()) {
+        Event event = iterator.previous();
+        String author = event.author();
+        if (author == null) {
+          continue;
+        }
+        if (author.equals("user")) {
+          continue;
+        }
 
-    for (Event event : events) {
-      String author = event.author();
-      if (author == null) {
-        continue;
-      }
-      if (author.equals("user")) {
-        continue;
-      }
+        if (author.equals(rootAgent.name())) {
+          return rootAgent;
+        }
 
-      if (author.equals(rootAgent.name())) {
-        return rootAgent;
-      }
+        Optional<BaseAgent> agent = rootAgent.findSubAgent(author);
 
-      Optional<BaseAgent> agent = rootAgent.findSubAgent(author);
+        if (agent.isEmpty()) {
+          continue;
+        }
 
-      if (agent.isEmpty()) {
-        continue;
-      }
-
-      if (this.isTransferableAcrossAgentTree(agent.get())) {
-        return agent.get();
+        if (this.isTransferableAcrossAgentTree(agent.get())) {
+          return agent.get();
+        }
       }
     }
 
