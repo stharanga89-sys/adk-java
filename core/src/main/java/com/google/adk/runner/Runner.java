@@ -772,10 +772,16 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    List<Event> sessionEvents = session.events();
+    Event[] eventsSnapshot;
+    synchronized (sessionEvents) {
+      eventsSnapshot = sessionEvents.toArray(new Event[0]);
+    }
 
-    for (Event event : events) {
+    // Iterate backwards. This avoids O(N) ArrayList allocations and Collections.reverse,
+    // while remaining thread-safe using a fast array snapshot.
+    for (int i = eventsSnapshot.length - 1; i >= 0; i--) {
+      Event event = eventsSnapshot[i];
       String author = event.author();
       if (author == null) {
         continue;
