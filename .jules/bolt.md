@@ -1,0 +1,3 @@
+## 2026-05-08 - Fast concurrent backwards list traversal
+**Learning:** Found a performance bottleneck in traversing synchronized collections backwards (`Runner.java` and `TailRetentionEventCompactor.java`). The standard approach `Collections.reverse(new ArrayList<>(list))` incurs significant overhead from O(N) allocation and copying. Lock-free `.get(i)` is fast but unsafe for synchronized collections as it can throw `IndexOutOfBoundsException` if modified concurrently.
+**Action:** When traversing synchronized collections backwards, capture a fast array snapshot using `list.toArray(new Type[0])` inside a tight `synchronized (list)` block, then iterate the array backwards. This avoids O(N) list allocation overhead while maintaining thread safety.
