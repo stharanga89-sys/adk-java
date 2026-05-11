@@ -1,0 +1,3 @@
+## 2026-05-11 - Fast Backwards Traversal of Synchronized Collections
+**Learning:** When traversing synchronized collections backwards in this project, using `new ArrayList<>(collection)` and `Collections.reverse()` introduces unacceptable O(N) overhead.
+**Action:** Instead, capture a fast array snapshot using `collection.toArray(new Type[0])` inside a tight `synchronized (collection)` block, then iterate the array backwards to ensure thread-safety and eliminate concurrency regressions.
