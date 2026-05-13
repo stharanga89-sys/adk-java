@@ -1,0 +1,3 @@
+## 2024-05-24 - Efficient Backward Iteration of Synchronized Collections
+**Learning:** When traversing collections returned by APIs (like `Session.events()`) backwards, using `new ArrayList<>(list)` followed by `Collections.reverse()` introduces unnecessary O(N) overhead. Additionally, manual synchronization on the collection can cause deadlocks or `IllegalMonitorStateException`. `SynchronizedCollection.toArray()` provides a thread-safe snapshot efficiently.
+**Action:** Use `list.toArray(new Type[0])` to capture a thread-safe array snapshot and iterate backwards with a standard `for` loop. Do not wrap this in manual synchronization blocks.
