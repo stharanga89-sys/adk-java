@@ -1,0 +1,3 @@
+## 2026-05-14 - [Session events backward iteration anti-pattern]
+**Learning:** When traversing synchronized collections like `Session.events()` backwards, avoid the heavy O(N) overhead of `new ArrayList<>(...)` combined with `Collections.reverse()`. Instead, capture a fast array snapshot using `list.toArray(new Type[0])` and iterate the array backwards. Do NOT wrap this in a manual `synchronized (list)` block, as synchronizing on an arbitrary returned collection can cause deadlocks or `IllegalMonitorStateException`. `SynchronizedCollection.toArray()` is inherently synchronized and thread-safe.
+**Action:** Use `.toArray(new Type[0])` and a reverse `for` loop with an index when iterating backwards through synchronized lists.
