@@ -61,7 +61,6 @@ import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.subjects.CompletableSubject;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -772,10 +771,11 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    // ⚡ Bolt: Fast backward traversal without ListIterator or allocating reversed lists
+    Event[] eventsArray = session.events().toArray(new Event[0]);
 
-    for (Event event : events) {
+    for (int i = eventsArray.length - 1; i >= 0; i--) {
+      Event event = eventsArray[i];
       String author = event.author();
       if (author == null) {
         continue;
