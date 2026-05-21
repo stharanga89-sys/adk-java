@@ -1,0 +1,3 @@
+## 2024-05-21 - [Fast Thread-Safe Backward Iteration]
+**Learning:** Traversing synchronized collections like `Session.events()` backwards directly using `ListIterator` can throw `IllegalMonitorStateException`. Copying to a new `ArrayList` combined with `Collections.reverse()` is thread-safe but incurs a heavy O(N) overhead.
+**Action:** Use a fast array snapshot via `list.toArray(new Type[0])` and iterate the array backwards with a standard `for` loop. `SynchronizedCollection.toArray()` is inherently synchronized and thread-safe without manual synchronization blocks, avoiding exceptions and overhead.
