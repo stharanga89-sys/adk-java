@@ -1,0 +1,3 @@
+## 2024-05-19 - Faster back-traversal of SynchronizedCollections
+**Learning:** `Session.events()` is a thread-safe synchronized collection. Directly reversing it by creating a new `ArrayList` and using `Collections.reverse()` or by explicitly using `ListIterator` from `session.events().listIterator()` causes `O(N)` heavy copying/synchronization overhead and possible `IllegalMonitorStateException`.
+**Action:** When traversing backwards, capture a snapshot array `Event[] events = session.events().toArray(new Event[0]);` as it inherently performs thread-safe synchronization within `toArray` without explicit manual synch blocks, then iterate the returned array backward natively: `for (int i = events.length - 1; i >= 0; i--)`.
