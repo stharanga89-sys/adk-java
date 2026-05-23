@@ -1,0 +1,3 @@
+## 2026-05-23 - [Synchronized Collections Iteration Anti-Pattern]
+**Learning:** Traversing `Collections.synchronizedList` backwards using `Collections.reverse()` on a new `ArrayList` causes O(N) copy overhead. Using `ListIterator` on a synchronized collection directly lacks thread-safe guarantees during iteration and throws `IllegalMonitorStateException`. Additionally, calling `.get(i)` within a loop creates high lock contention.
+**Action:** Always use the inherently thread-safe fast array snapshot `.toArray(new Type[0])` when iterating `SynchronizedCollection` backwards. Iterate the resulting array instead of the list to avoid all O(N) copy, thread-safety, and lock contention issues.

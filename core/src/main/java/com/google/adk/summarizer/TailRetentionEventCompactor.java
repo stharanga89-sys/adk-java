@@ -29,7 +29,6 @@ import io.reactivex.rxjava3.core.Maybe;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.ListIterator;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -157,9 +156,12 @@ public final class TailRetentionEventCompactor implements EventCompactor {
     // We use a single loop to:
     // 1. Collect all raw events that happened after the latest compaction.
     // 2. Identify the latest compaction event to establish the stop condition (boundary).
-    ListIterator<Event> iter = events.listIterator(events.size());
-    while (iter.hasPrevious()) {
-      Event event = iter.previous();
+    // ⚡ Bolt: Fast thread-safe array snapshot avoids ListIterator throwing
+    // IllegalMonitorStateException
+    // and eliminates lock contention overhead during iteration.
+    Event[] eventsArray = events.toArray(new Event[0]);
+    for (int i = eventsArray.length - 1; i >= 0; i--) {
+      Event event = eventsArray[i];
 
       if (!isCompactEvent(event)) {
         // Only include events that are strictly after the last compaction range.

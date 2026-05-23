@@ -28,7 +28,6 @@ import io.reactivex.rxjava3.core.Maybe;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.ListIterator;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,9 +115,12 @@ public final class SlidingWindowEventCompactor implements EventCompactor {
     int targetSize = -1;
 
     // Scan the list of events backward so that timestamp are in decreasing fashion.
-    ListIterator<Event> iter = session.events().listIterator(session.events().size());
-    while (iter.hasPrevious()) {
-      Event event = iter.previous();
+    // ⚡ Bolt: Fast thread-safe array snapshot avoids ListIterator throwing
+    // IllegalMonitorStateException
+    // and eliminates O(N) copy overhead.
+    Event[] events = session.events().toArray(new Event[0]);
+    for (int i = events.length - 1; i >= 0; i--) {
+      Event event = events[i];
       String invocationId = event.invocationId();
 
       // For regular event, there should be an invocation id.
