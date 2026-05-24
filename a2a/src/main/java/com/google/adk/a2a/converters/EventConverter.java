@@ -77,8 +77,9 @@ public final class EventConverter {
     if (functionResponse == null || functionResponse.id().isEmpty()) {
       return null;
     }
-    for (int i = events.size() - 2; i >= 0; i--) {
-      Event event = events.get(i);
+    Event[] eventsArray = events.toArray(new Event[0]);
+    for (int i = eventsArray.length - 2; i >= 0; i--) {
+      Event event = eventsArray[i];
       if (isUserFunctionCall(event, functionResponse.id().get())) {
         return event;
       }
@@ -145,8 +146,9 @@ public final class EventConverter {
     List<Event> events = context.session().events();
     int lastResponseIndex = -1;
     String contextId = "";
-    for (int i = events.size() - 1; i >= 0; i--) {
-      Event event = events.get(i);
+    Event[] eventsArray = events.toArray(new Event[0]);
+    for (int i = eventsArray.length - 1; i >= 0; i--) {
+      Event event = eventsArray[i];
       if (event.author().equals(context.agent().name())) {
         lastResponseIndex = i;
         contextId = contextId(event);
@@ -154,8 +156,8 @@ public final class EventConverter {
       }
     }
     ImmutableList.Builder<Part<?>> partsBuilder = ImmutableList.builder();
-    for (int i = lastResponseIndex + 1; i < events.size(); i++) {
-      Event event = events.get(i);
+    for (int i = lastResponseIndex + 1; i < eventsArray.length; i++) {
+      Event event = eventsArray[i];
       if (!event.author().equals("user") && !event.author().equals(context.agent().name())) {
         event = presentAsUserMessage(event, contextId);
       }
