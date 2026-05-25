@@ -193,8 +193,6 @@ public final class TailRetentionEventCompactor implements EventCompactor {
               .build());
     }
 
-    Collections.reverse(eventsToSummarize);
-
     if (count.isEmpty()) {
       int estimatedCount = estimateTokenCount(eventsToSummarize);
       if (estimatedCount <= tokenThreshold) {
@@ -205,6 +203,8 @@ public final class TailRetentionEventCompactor implements EventCompactor {
         return Maybe.empty();
       }
     }
+
+    Collections.reverse(eventsToSummarize);
 
     // If there are not enough events to summarize, we can return early.
     if (eventsToSummarize.size() <= retentionSize) {
