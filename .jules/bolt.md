@@ -1,0 +1,3 @@
+## 2024-06-05 - Synchronized Collection Iteration Anti-Pattern
+**Learning:** When traversing synchronized collections backwards (like Session.events()), allocating a new ArrayList and calling Collections.reverse() causes unnecessary memory overhead and swapping operations. Iterating directly via ListIterator risks IllegalMonitorStateException, and using .get(i) in a loop causes high lock contention.
+**Action:** Use list.toArray(new Type[0]) to capture a fast, inherently synchronized and thread-safe array snapshot, and iterate backwards over the array to minimize lock duration and avoid allocations.
