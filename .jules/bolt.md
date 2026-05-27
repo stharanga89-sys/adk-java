@@ -1,0 +1,3 @@
+## 2026-05-27 - [Avoid Object Allocation on Collection Traversal]
+**Learning:** [When iterating over backwards on synchronized collections like Session.events(), avoiding List creation like new ArrayList<>(...) combined with Collections.reverse() to prevent expensive O(N) memory allocations, object creation and copying elements, which causes high lock contention. Using an Array snapshot (`.toArray(new Type[0])`) helps in fast backwards iteration since SynchronizedCollection.toArray() is inherently synchronized and thread-safe without manual synchronization blocks.]
+**Action:** [Use array snapshot to avoid unnecessary O(N) list object creation along with manual reversal operation where possible on collection traversals.]
