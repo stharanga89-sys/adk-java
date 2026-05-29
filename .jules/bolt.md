@@ -1,0 +1,3 @@
+## 2025-05-29 - Array snapshot for backward iteration
+**Learning:** `new ArrayList<>(collection)` combined with `Collections.reverse(list)` is an O(N) memory allocation regression and introduces performance overhead.
+**Action:** When traversing collections backwards, avoid the heavy O(N) memory allocation and operations of `new ArrayList<>(...)` combined with `Collections.reverse()`. Instead, use a fast array snapshot (`list.toArray(new Type[0])`) and iterate backwards. However, do not replace an existing `ListIterator` (`list.listIterator(list.size())`) with an array snapshot, as `ListIterator` provides an O(1) memory overhead traversal, whereas `toArray()` introduces an O(N) memory allocation regression.
