@@ -63,6 +63,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -772,10 +773,12 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    List<Event> events = session.events();
+    // Use ListIterator for O(1) memory overhead traversal instead of O(N) array allocation
+    ListIterator<Event> iter = events.listIterator(events.size());
 
-    for (Event event : events) {
+    while (iter.hasPrevious()) {
+      Event event = iter.previous();
       String author = event.author();
       if (author == null) {
         continue;
