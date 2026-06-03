@@ -64,6 +64,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.ListIterator;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -772,10 +773,14 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    List<Event> events = session.events();
+    // ⚡ Bolt: Performance improvement - use ListIterator to traverse backwards
+    // instead of new ArrayList<>(events) + Collections.reverse(), reducing memory
+    // overhead from O(N) to O(1) during agent routing.
+    ListIterator<Event> iter = events.listIterator(events.size());
 
-    for (Event event : events) {
+    while (iter.hasPrevious()) {
+      Event event = iter.previous();
       String author = event.author();
       if (author == null) {
         continue;
