@@ -1,0 +1,3 @@
+## 2024-06-03 - O(N) memory allocation regression in collection traversal
+**Learning:** Found a pattern in `Runner.java` where iterating backward through session events used `new ArrayList<>(session.events())` followed by `Collections.reverse(events)`. This introduces an unnecessary O(N) memory allocation overhead for what should simply be an O(1) memory traversal.
+**Action:** When traversing a `List` backwards, always prefer using a `ListIterator` via `list.listIterator(list.size())` and `while (iter.hasPrevious())` loop, unless random access performance by index dictates otherwise (which is rare when using the list directly).
