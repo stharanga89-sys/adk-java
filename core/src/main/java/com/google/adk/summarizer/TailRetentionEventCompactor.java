@@ -193,8 +193,6 @@ public final class TailRetentionEventCompactor implements EventCompactor {
               .build());
     }
 
-    Collections.reverse(eventsToSummarize);
-
     if (count.isEmpty()) {
       int estimatedCount = estimateTokenCount(eventsToSummarize);
       if (estimatedCount <= tokenThreshold) {
@@ -210,6 +208,8 @@ public final class TailRetentionEventCompactor implements EventCompactor {
     if (eventsToSummarize.size() <= retentionSize) {
       return Maybe.empty();
     }
+
+    Collections.reverse(eventsToSummarize);
 
     // Apply retention: keep the most recent 'retentionSize' events out of the summary.
     // We do this by removing them from the list of events to be summarized.
@@ -227,12 +227,16 @@ public final class TailRetentionEventCompactor implements EventCompactor {
   }
 
   private Optional<Integer> getLatestPromptTokenCount(List<Event> events) {
-    return Lists.reverse(events).stream()
-        .map(Event::usageMetadata)
-        .flatMap(Optional::stream)
-        .map(GenerateContentResponseUsageMetadata::promptTokenCount)
-        .flatMap(Optional::stream)
-        .findFirst();
+    for (int i = events.size() - 1; i >= 0; i--) {
+      Event event = events.get(i);
+      if (event.usageMetadata() != null && event.usageMetadata().isPresent()) {
+        GenerateContentResponseUsageMetadata metadata = event.usageMetadata().get();
+        if (metadata.promptTokenCount() != null && metadata.promptTokenCount().isPresent()) {
+          return metadata.promptTokenCount();
+        }
+      }
+    }
+    return Optional.empty();
   }
 
   private static boolean isCompactEvent(Event event) {
