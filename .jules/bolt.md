@@ -1,0 +1,3 @@
+## 2026-06-10 - Avoid Guava Lists.reverse() for backward collection traversal
+**Learning:** In the codebase, calling `Lists.reverse(collection).stream()` or using `Lists.reverse()` creates unnecessary list views and stream wrappers, which introduces memory overhead and CPU cycles for list wrapper creation and subsequent array copies/iterators.
+**Action:** When backward traversal is needed, specifically to find a matching element or calculate values over collections, replace `Lists.reverse()` with standard O(1) backward loops (`for (int i = list.size() - 1; i >= 0; i--)`). This reduces object churn and executes faster, especially for hot execution paths like event history iteration.
