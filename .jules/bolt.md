@@ -1,0 +1,3 @@
+## 2024-06-11 - Avoiding Synchronization Deadlocks with Snapshot Backwards Iteration
+**Learning:** In `Runner.java`, iterating over a synchronized collection (`session.events()`) backwards while invoking alien methods can lead to deadlocks if the lock is held. Furthermore, using `new ArrayList<>(...)` followed by `Collections.reverse()` causes unnecessary overhead (allocation, array copy, and an in-place swap pass).
+**Action:** Use `.toArray(new Event[0])` to safely and quickly snapshot the collection without holding the lock during iteration, and simply iterate the resulting array backwards `for (int i = arr.length - 1; i >= 0; i--)` to avoid the reverse overhead.
