@@ -772,10 +772,13 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    // ⚡ Bolt: Safely snapshot the synchronized collection to an array and iterate backwards.
+    // This avoids the CPU/memory overhead of new ArrayList(...) and Collections.reverse()
+    // while preventing deadlocks from holding a lock over alien methods during iteration.
+    Event[] events = session.events().toArray(new Event[0]);
 
-    for (Event event : events) {
+    for (int i = events.length - 1; i >= 0; i--) {
+      Event event = events[i];
       String author = event.author();
       if (author == null) {
         continue;
