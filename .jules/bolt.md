@@ -1,0 +1,3 @@
+## 2026-06-13 - Efficient Backward List Iteration
+**Learning:** Using `Lists.reverse(events).stream()` creates unnecessary list views and stream wrappers, which adds memory overhead for backward iteration. Additionally, a manual `for` loop with `events.get(i)` is risky because it leads to O(N²) time complexity for non-`RandomAccess` lists like `LinkedList`.
+**Action:** Replace `Lists.reverse(list).stream()` with a `ListIterator` iterating backward (`list.listIterator(list.size())`) to efficiently traverse the list without memory overhead and with O(N) performance regardless of list implementation.
