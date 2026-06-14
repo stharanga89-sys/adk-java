@@ -1,0 +1,3 @@
+## 2025-02-28 - TailRetentionEventCompactor array copy optimization
+**Learning:** In `TailRetentionEventCompactor.java`, there is a step to reverse a list `eventsToSummarize` using `Collections.reverse()`. However, immediately after, there is an early return threshold check `if (count.isEmpty()) { ... if (estimatedCount <= tokenThreshold) { return Maybe.empty(); } }`. The reversing of the list happens before this early return, meaning that on every non-compaction invocation, it performs an O(n) reverse array copy unnecessarily.
+**Action:** Always check if commutative/expensive collection transformations can be deferred until after early-return threshold checks, saving compute cycles on high-frequency "pass-through" paths.
