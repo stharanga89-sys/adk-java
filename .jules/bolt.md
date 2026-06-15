@@ -1,0 +1,3 @@
+## 2026-06-15 - [Avoid Collections.reverse clones and Streams for Backward Searches]
+**Learning:** Guava `Lists.reverse().stream()` combined with lambda `flatMap` mapping chains are surprisingly expensive compared to backward iterator/index searches. The stream pipeline causes GC pressure from multiple wrappers (e.g., `ReverseList` view, stream pipeline descriptors). Furthermore, allocating `new ArrayList<>(list)` just to run `Collections.reverse(list)` has measurable CPU overhead over snapshotting (`.toArray()`) and using an `i >= 0` backwards index loop.
+**Action:** When finding the *latest* item of a list, strictly prefer using a `ListIterator` (`list.listIterator(list.size())`) backwards loop with early exits instead of `.reverse().stream().findFirst()`.
