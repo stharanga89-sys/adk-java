@@ -326,7 +326,8 @@ public final class Contents implements RequestProcessor {
       result.add(regularEvents.get(e));
       e--;
     }
-    return Lists.reverse(result);
+    Collections.reverse(result);
+    return result;
   }
 
   private static List<Event> removeOverlappingCompactions(List<Event> events) {
@@ -349,7 +350,8 @@ public final class Contents implements RequestProcessor {
         result.add(current);
       }
     }
-    return Lists.reverse(result);
+    Collections.reverse(result);
+    return result;
   }
 
   private static Event createCompactionEvent(Event event) {
