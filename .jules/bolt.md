@@ -1,0 +1,3 @@
+## 2026-06-16 - Safe backward iteration in synchronized collections
+**Learning:** `session.events()` returns a synchronized collection. When traversing it backwards to find an agent to run, avoiding an initial `new ArrayList<>(...)` combined with `Collections.reverse(...)` prevents expensive O(n) memory allocation overhead. However, using a `ListIterator` is dangerous inside a `synchronized` block if the loop calls alien methods, leading to deadlocks.
+**Action:** Snapshot the synchronized collection using `list.toArray(new Type[0])` before iterating, then loop backward over the array (`for (int i = arr.length - 1; i >= 0; i--)`). This achieves lock-free backward traversal with minimal allocation overhead.
