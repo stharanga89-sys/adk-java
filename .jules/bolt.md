@@ -1,0 +1,3 @@
+## 2025-01-20 - Backward iteration optimization
+**Learning:** Guava's `Lists.reverse(list).stream()` adds unnecessary memory overhead when finding an element from the end of a list. Allocating `new ArrayList<>(list)` and running `Collections.reverse(list)` also causes memory and CPU overhead.
+**Action:** Always prefer using `list.listIterator(list.size())` to iterate backward. When traversing a synchronized collection backward where alien methods might be called (such as `session.events()` in `Runner.java`), safely snapshot the collection to an array (`list.toArray(new Type[0])`) and iterate backwards over the array to prevent deadlocks and reduce allocations.
