@@ -22,8 +22,6 @@ import com.google.adk.events.Event;
 import com.google.adk.events.EventCompaction;
 import com.google.adk.sessions.BaseSessionService;
 import com.google.adk.sessions.Session;
-import com.google.common.collect.Lists;
-import com.google.genai.types.GenerateContentResponseUsageMetadata;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
 import java.util.ArrayList;
@@ -227,12 +225,21 @@ public final class TailRetentionEventCompactor implements EventCompactor {
   }
 
   private Optional<Integer> getLatestPromptTokenCount(List<Event> events) {
-    return Lists.reverse(events).stream()
-        .map(Event::usageMetadata)
-        .flatMap(Optional::stream)
-        .map(GenerateContentResponseUsageMetadata::promptTokenCount)
-        .flatMap(Optional::stream)
-        .findFirst();
+    // ⚡ Bolt: Using a backward ListIterator prevents allocating an entirely new List view via
+    // Lists.reverse(),
+    // and early-returns quickly, avoiding a full pipeline setup and stream processing for the whole
+    // list.
+    ListIterator<Event> iterator = events.listIterator(events.size());
+    while (iterator.hasPrevious()) {
+      Event event = iterator.previous();
+      if (event.usageMetadata().isPresent()) {
+        Optional<Integer> tokenCount = event.usageMetadata().get().promptTokenCount();
+        if (tokenCount.isPresent()) {
+          return tokenCount;
+        }
+      }
+    }
+    return Optional.empty();
   }
 
   private static boolean isCompactEvent(Event event) {
