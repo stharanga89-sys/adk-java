@@ -227,12 +227,20 @@ public final class TailRetentionEventCompactor implements EventCompactor {
   }
 
   private Optional<Integer> getLatestPromptTokenCount(List<Event> events) {
-    return Lists.reverse(events).stream()
-        .map(Event::usageMetadata)
-        .flatMap(Optional::stream)
-        .map(GenerateContentResponseUsageMetadata::promptTokenCount)
-        .flatMap(Optional::stream)
-        .findFirst();
+    // ⚡ Bolt: Replaced Lists.reverse(events).stream() with backward ListIterator
+    // to avoid stream pipeline instantiation and processing overhead
+    ListIterator<Event> iter = events.listIterator(events.size());
+    while (iter.hasPrevious()) {
+      Event event = iter.previous();
+      Optional<GenerateContentResponseUsageMetadata> metadata = event.usageMetadata();
+      if (metadata.isPresent()) {
+        Optional<Integer> count = metadata.get().promptTokenCount();
+        if (count.isPresent()) {
+          return count;
+        }
+      }
+    }
+    return Optional.empty();
   }
 
   private static boolean isCompactEvent(Event event) {

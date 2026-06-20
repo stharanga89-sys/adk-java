@@ -1,0 +1,3 @@
+## 2025-05-18 - Avoid Lists.reverse() for Backward Traversal Overhead
+**Learning:** In Java, using Guava's `Lists.reverse(events).stream()` to perform a backward search on a collection causes unnecessary overhead by wrapping it in a stream, which impacts performance particularly for frequently modified or read data structures like event logs.
+**Action:** Replace `Lists.reverse().stream()` with a simple backward `ListIterator` (e.g. `list.listIterator(list.size())`) when iterating backwards over lists that support fast random access or traversal, to save memory and cpu cycles, while allowing early exit.
