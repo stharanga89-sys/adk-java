@@ -1,0 +1,3 @@
+## 2024-05-24 - [Avoid List Reverse when checking last events]
+**Learning:** Found multiple usages of `Collections.reverse(events)` and `Lists.reverse(events)` just to iterate backwards through lists to find the last item or check the last few items (e.g., `TailRetentionEventCompactor.java` and `Runner.java`). This allocates new memory (or at least triggers O(N) swaps) when a simple `ListIterator` iterating backwards or an array snapshot (`toArray()`) can achieve the same without modifying the list structure or adding overhead. Memory also indicated this.
+**Action:** Replace `Collections.reverse()` or `Lists.reverse(list).stream()` with backwards-iterating loops or array snapshots (`toArray()`) when reading the last element or traversing collections in reverse.
