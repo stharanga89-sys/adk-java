@@ -1,0 +1,3 @@
+## 2024-05-18 - [Avoid deadlocks and list allocations when iterating synchronized collections backwards]
+**Learning:** When iterating backwards over a synchronized collection (like `Session.events()`), using `new ArrayList<>(...)` followed by `Collections.reverse()` incurs O(N) memory allocation overhead and CPU time. Moreover, iterating over a synchronized collection with alien method calls inside the loop could lead to deadlocks if not careful.
+**Action:** Instead, safely snapshot the collection to an array (`collection.toArray(new Type[0])`) and iterate backwards over the array `for(int i = array.length - 1; i >= 0; i--)`. This avoids list allocation, avoids reversing overhead, and maintains thread-safety without holding locks during iteration.
