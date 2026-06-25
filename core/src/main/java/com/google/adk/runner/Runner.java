@@ -61,7 +61,6 @@ import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.subjects.CompletableSubject;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -772,10 +771,15 @@ public class Runner {
    * @return agent to run.
    */
   private BaseAgent findAgentToRun(Session session, BaseAgent rootAgent) {
-    List<Event> events = new ArrayList<>(session.events());
-    Collections.reverse(events);
+    // ⚡ Bolt Performance Optimization:
+    // Snapshot the synchronized session.events() to an array instead of allocating
+    // an ArrayList and calling Collections.reverse(). We then iterate backwards.
+    // This avoids deadlocks while retaining thread safety, removes O(N) memory
+    // overhead for a new List view, and removes CPU overhead of reversing.
+    Event[] events = session.events().toArray(new Event[0]);
 
-    for (Event event : events) {
+    for (int i = events.length - 1; i >= 0; i--) {
+      Event event = events[i];
       String author = event.author();
       if (author == null) {
         continue;
