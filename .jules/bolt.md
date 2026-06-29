@@ -1,0 +1,3 @@
+## 2026-06-29 - [Avoid Guava Lists.reverse() for Backward Iteration]
+**Learning:** Guava's `Lists.reverse()` followed by `.stream()` creates unnecessary list views and stream pipelines, which causes overhead in memory and CPU, especially when iterating large lists (like Event lists) backward to find a specific element.
+**Action:** Use `ListIterator` iterating backward (`events.listIterator(events.size())`) with early return instead, as it achieves O(N) traversal without allocating new objects or constructing stream pipelines. Avoid `Lists.reverse()` or manual `for (int i = list.size() - 1; ...)` with `list.get(i)` on generic List collections.
