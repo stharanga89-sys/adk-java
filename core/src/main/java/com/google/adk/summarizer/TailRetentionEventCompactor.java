@@ -22,7 +22,6 @@ import com.google.adk.events.Event;
 import com.google.adk.events.EventCompaction;
 import com.google.adk.sessions.BaseSessionService;
 import com.google.adk.sessions.Session;
-import com.google.common.collect.Lists;
 import com.google.genai.types.GenerateContentResponseUsageMetadata;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
@@ -193,8 +192,6 @@ public final class TailRetentionEventCompactor implements EventCompactor {
               .build());
     }
 
-    Collections.reverse(eventsToSummarize);
-
     if (count.isEmpty()) {
       int estimatedCount = estimateTokenCount(eventsToSummarize);
       if (estimatedCount <= tokenThreshold) {
@@ -210,6 +207,8 @@ public final class TailRetentionEventCompactor implements EventCompactor {
     if (eventsToSummarize.size() <= retentionSize) {
       return Maybe.empty();
     }
+
+    Collections.reverse(eventsToSummarize);
 
     // Apply retention: keep the most recent 'retentionSize' events out of the summary.
     // We do this by removing them from the list of events to be summarized.
@@ -227,12 +226,14 @@ public final class TailRetentionEventCompactor implements EventCompactor {
   }
 
   private Optional<Integer> getLatestPromptTokenCount(List<Event> events) {
-    return Lists.reverse(events).stream()
-        .map(Event::usageMetadata)
-        .flatMap(Optional::stream)
-        .map(GenerateContentResponseUsageMetadata::promptTokenCount)
-        .flatMap(Optional::stream)
-        .findFirst();
+    ListIterator<Event> iter = events.listIterator(events.size());
+    while (iter.hasPrevious()) {
+      Optional<GenerateContentResponseUsageMetadata> metadata = iter.previous().usageMetadata();
+      if (metadata.isPresent() && metadata.get().promptTokenCount().isPresent()) {
+        return metadata.get().promptTokenCount();
+      }
+    }
+    return Optional.empty();
   }
 
   private static boolean isCompactEvent(Event event) {
