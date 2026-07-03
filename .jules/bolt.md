@@ -1,0 +1,3 @@
+## 2024-05-24 - [Avoid Collections.reverse() overhead for backward iteration on Synchronized Collections]
+**Learning:** Creating a `new ArrayList<>(...)` and then calling `Collections.reverse()` to traverse a synchronized list backwards incurs unnecessary O(N) memory allocation and O(N) computation overhead. While `ListIterator` on `list.size()` is standard, it risks deadlocks if held over alien method calls.
+**Action:** When safely traversing synchronized collections backward without deadlocks, use `.toArray(new Type[0])` to snapshot it, then iterate `for (int i = array.length - 1; i >= 0; i--)`. Also, defer any commutative/order-dependent list mutations (like `.reverse()`) until after all early-return conditions are met.
