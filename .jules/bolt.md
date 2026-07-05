@@ -1,0 +1,3 @@
+## 2025-02-13 - Safely reversing synchronized collections
+**Learning:** When traversing a synchronized collection (like `session.events()`) backwards, using `new ArrayList<>(...)` combined with `Collections.reverse()` introduces unnecessary memory allocation overhead and GC pressure. Further, using `ListIterator` within a `synchronized` block to iterate backwards while calling alien methods risks deadlocks.
+**Action:** Snapshot the collection to an array using `list.toArray(new Type[0])` and use a standard backward `for` loop. This avoids the overhead of intermediate collection copies and prevents potential deadlocks.
