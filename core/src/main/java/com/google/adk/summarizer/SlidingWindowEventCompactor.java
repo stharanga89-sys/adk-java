@@ -22,10 +22,10 @@ import com.google.adk.events.Event;
 import com.google.adk.events.EventCompaction;
 import com.google.adk.sessions.BaseSessionService;
 import com.google.adk.sessions.Session;
-import com.google.common.collect.Lists;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ListIterator;
@@ -163,7 +163,8 @@ public final class SlidingWindowEventCompactor implements EventCompactor {
     }
 
     // The events were added backward, reserve it back to prepare for compaction
-    return Maybe.just(Lists.reverse(eventsToCompact));
+    Collections.reverse(eventsToCompact);
+    return Maybe.just(eventsToCompact);
   }
 
   private static boolean isCompactEvent(Event event) {

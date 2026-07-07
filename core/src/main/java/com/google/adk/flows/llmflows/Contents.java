@@ -28,7 +28,6 @@ import com.google.adk.models.LlmRequest;
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
 import com.google.genai.types.Content;
 import com.google.genai.types.FunctionCall;
 import com.google.genai.types.FunctionResponse;
@@ -326,7 +325,8 @@ public final class Contents implements RequestProcessor {
       result.add(regularEvents.get(e));
       e--;
     }
-    return Lists.reverse(result);
+    Collections.reverse(result);
+    return result;
   }
 
   private static List<Event> removeOverlappingCompactions(List<Event> events) {
@@ -349,7 +349,8 @@ public final class Contents implements RequestProcessor {
         result.add(current);
       }
     }
-    return Lists.reverse(result);
+    Collections.reverse(result);
+    return result;
   }
 
   private static Event createCompactionEvent(Event event) {
